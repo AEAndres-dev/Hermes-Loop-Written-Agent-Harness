@@ -152,8 +152,8 @@ BAD = {
 def write_json():
     out = HERE / "core-startup"
     out.mkdir(exist_ok=True)
-    (out / "ideal.json").write_text(json.dumps(IDEAL, indent=2) + "\n", encoding="utf-8")
-    (out / "bad.json").write_text(json.dumps({k: v[0] for k, v in BAD.items()}, indent=2) + "\n", encoding="utf-8")
+    (out / "ideal.json").write_text(json.dumps(IDEAL, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (out / "bad.json").write_text(json.dumps({k: v[0] for k, v in BAD.items()}, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

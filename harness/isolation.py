@@ -33,11 +33,10 @@ def covered_files(exams_root: Path, exam: str) -> list[Path]:
 
 
 def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
+    """Hash with CRLF folded to LF, so a Windows checkout and a git worktree hash the same."""
     with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
+        data = fh.read()
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
 
 
 def compute(exams_root: Path, exam: str) -> dict[str, str]:
@@ -69,7 +68,7 @@ def write_manifest(exams_root: Path, exam: str) -> Path:
     path = root / exam / MANIFEST
     if path.exists():
         set_readonly([path], False)
-    path.write_text("".join(f"{d}  {rel}\n" for rel, d in sorted(entries.items())), encoding="utf-8")
+    path.write_text("".join(f"{d}  {rel}\n" for rel, d in sorted(entries.items())), encoding="utf-8", newline="\n")
     set_readonly(covered_files(root, exam) + [path], True)
     return path
 

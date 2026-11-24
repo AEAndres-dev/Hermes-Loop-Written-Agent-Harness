@@ -68,12 +68,12 @@ def init(exams_root: Path, name: str, source_dir: str | None) -> Path:
         raise FileExistsError(f"{exam} already exists")
     (exam / "source" / "fixtures").mkdir(parents=True)
     (exam / "authoring").mkdir()
-    (exam / "source" / "fixtures" / ".gitkeep").write_text("", encoding="utf-8")
-    (exam / "authoring" / ".gitkeep").write_text("", encoding="utf-8")
+    (exam / "source" / "fixtures" / ".gitkeep").write_text("", encoding="utf-8", newline="\n")
+    (exam / "authoring" / ".gitkeep").write_text("", encoding="utf-8", newline="\n")
     for rel in ("source/scenarios.json", "exam_train.json", "exam_holdout.json"):
-        (exam / rel).write_text("[]\n", encoding="utf-8")
-    (exam / "grade.py").write_text(GRADE_STUB, encoding="utf-8")
-    (exam / "README.md").write_text(README.format(name=name, source=source_dir or "(not set)"), encoding="utf-8")
+        (exam / rel).write_text("[]\n", encoding="utf-8", newline="\n")
+    (exam / "grade.py").write_text(GRADE_STUB, encoding="utf-8", newline="\n")
+    (exam / "README.md").write_text(README.format(name=name, source=source_dir or "(not set)"), encoding="utf-8", newline="\n")
     return exam
 
 

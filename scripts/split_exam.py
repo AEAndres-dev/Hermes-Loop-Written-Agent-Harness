@@ -65,7 +65,7 @@ def split(exam_dir: Path, ratio: float = 0.2) -> dict[str, dict[str, int]]:
     train = [s for s in scenarios if where[s["id"]] == "train"]
     holdout = [s for s in scenarios if where[s["id"]] == "holdout"]
     for name, items in ((TRAIN, train), (HOLDOUT, holdout)):
-        (exam_dir / name).write_text(json.dumps(items, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        (exam_dir / name).write_text(json.dumps(items, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     counts: dict[str, dict[str, int]] = {}
     for s in scenarios:
         counts.setdefault(s["role"], {"train": 0, "holdout": 0})[where[s["id"]]] += 1
