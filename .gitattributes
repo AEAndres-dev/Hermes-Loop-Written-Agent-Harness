@@ -1,0 +1,2 @@
+# Keep exact bytes on every checkout so SHA-256 exam manifests and SOUL.md hashes stay stable.
+* text=auto eol=lf

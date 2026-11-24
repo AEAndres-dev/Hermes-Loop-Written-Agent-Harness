@@ -1,0 +1,36 @@
+{
+  "hermes_home": null,
+  "roles": ["pm", "discovery", "uiux", "qa", "devops"],
+  "worker_roles": ["discovery", "uiux", "qa", "devops"],
+  "profile_dirs": {
+    "pm": "project-manager",
+    "discovery": "product-discovery",
+    "uiux": "uiux",
+    "qa": "qa-safety",
+    "devops": "devops-bot"
+  },
+  "local_endpoint": {
+    "base_url": "http://127.0.0.1:8080/v1",
+    "model": "MiMo-V2.6-Distill-Qwen-9B"
+  },
+  "runner": {
+    "temperature": 0,
+    "seed": 42,
+    "max_tokens": 768,
+    "timeout_s": 120
+  },
+  "evolve": {
+    "candidates": 4,
+    "generations": 3,
+    "minibatch_passing_sample": 4,
+    "lambda": 0.05,
+    "token_budget": 400,
+    "max_soul_chars": 4000,
+    "mutator": {
+      "base_url": "http://127.0.0.1:8080/v1",
+      "model": "MiMo-V2.6-Distill-Qwen-9B",
+      "temperature": 0.7
+    }
+  },
+  "max_retries": 2
+}
