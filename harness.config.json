@@ -1,7 +1,18 @@
 {
   "hermes_home": null,
-  "roles": ["pm", "discovery", "system-architect", "qa", "devops"],
-  "worker_roles": ["discovery", "system-architect", "qa", "devops"],
+  "roles": [
+    "pm",
+    "discovery",
+    "system-architect",
+    "qa",
+    "devops"
+  ],
+  "worker_roles": [
+    "discovery",
+    "system-architect",
+    "qa",
+    "devops"
+  ],
   "profile_dirs": {
     "pm": "project-manager",
     "discovery": "product-discovery",
@@ -10,14 +21,16 @@
     "devops": "devops-bot"
   },
   "local_endpoint": {
-    "base_url": "http://127.0.0.1:8080/v1",
-    "model": "MiMo-V2.6-Distill-Qwen-9B"
+    "base_url": "http://127.0.0.1:8888/v1",
+    "model": "bartowski/MiMo-V2.6-Distill-Qwen-9B-GGUF:Q4_K_M",
+    "api_key_env": "HARNESS_LLM_API_KEY"
   },
   "runner": {
     "temperature": 0,
     "seed": 42,
     "max_tokens": 768,
-    "timeout_s": 120
+    "timeout_s": 120,
+    "strip_think": true
   },
   "evolve": {
     "candidates": 4,
@@ -27,9 +40,12 @@
     "token_budget": 400,
     "max_soul_chars": 4000,
     "mutator": {
-      "base_url": "http://127.0.0.1:8080/v1",
-      "model": "MiMo-V2.6-Distill-Qwen-9B",
-      "temperature": 0.7
+      "base_url": "http://127.0.0.1:8888/v1",
+      "model": "bartowski/MiMo-V2.6-Distill-Qwen-9B-GGUF:Q4_K_M",
+      "api_key_env": "HARNESS_LLM_API_KEY",
+      "temperature": 0.7,
+      "max_tokens": 4096,
+      "timeout_s": 300
     }
   },
   "max_retries": 2

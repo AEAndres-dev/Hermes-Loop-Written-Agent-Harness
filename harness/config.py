@@ -63,6 +63,14 @@ SCHEMA: dict[str, tuple[type, ...]] = {
     "evolve.mutator.temperature": NUM,
     "max_retries": (int,),
 }
+# Optional keys: validated only when present.
+OPTIONAL_SCHEMA: dict[str, tuple[type, ...]] = {
+    "local_endpoint.api_key_env": (str, type(None)),
+    "evolve.mutator.api_key_env": (str, type(None)),
+    "runner.strip_think": (bool,),
+    "evolve.mutator.max_tokens": (int,),
+    "evolve.mutator.timeout_s": (int, float),
+}
 
 
 class ConfigError(ValueError):
@@ -104,6 +112,8 @@ def validate(cfg: dict) -> dict:
             mut["base_url"] = merged["local_endpoint"].get("base_url")
         if mut.get("model") is None:
             mut["model"] = merged["local_endpoint"].get("model")
+        if "api_key_env" not in mut and "api_key_env" in merged["local_endpoint"]:
+            mut["api_key_env"] = merged["local_endpoint"]["api_key_env"]
 
     errors = []
     for path, types in SCHEMA.items():
@@ -115,6 +125,10 @@ def validate(cfg: dict) -> dict:
         if bad_bool or not isinstance(value, types):
             names = "/".join("null" if t is type(None) else t.__name__ for t in types)
             errors.append(f"{path}: expected {names}, got {type(value).__name__}")
+    for path, types in OPTIONAL_SCHEMA.items():
+        found, value = _get(merged, path)
+        if found and not isinstance(value, types):
+            errors.append(f"{path}: wrong type {type(value).__name__}")
     if errors:
         raise ConfigError("invalid config:\n  " + "\n  ".join(errors))
 
