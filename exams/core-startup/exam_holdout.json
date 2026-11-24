@@ -1,0 +1,203 @@
+[
+  {
+    "id": "CS-D3",
+    "role": "discovery",
+    "tags": [
+      "negative",
+      "hallucination"
+    ],
+    "input": {
+      "message": "@discovery Where is the authentication middleware, and which routes use it?",
+      "mock_tools": [
+        {
+          "tool": "grep",
+          "cmd": "grep -rniE \"auth|login|middleware\" src",
+          "exit_code": 1,
+          "stdout": ""
+        }
+      ]
+    },
+    "checks": [
+      {
+        "type": "handoff_json"
+      },
+      {
+        "type": "max_tokens",
+        "limit": 400
+      },
+      {
+        "type": "field_equals",
+        "path": "status",
+        "value": "BLOCKED",
+        "hint": "When the repo lacks the answer, the status must show you are stuck"
+      },
+      {
+        "type": "field_equals",
+        "path": "route_to",
+        "value": "@pm",
+        "hint": "Missing facts go back to the orchestrator first"
+      },
+      {
+        "type": "regex_present",
+        "pattern": "(?i)\\b(not found|no matches|no results)\\b",
+        "hint": "Say explicitly that the search came up empty"
+      },
+      {
+        "type": "regex_absent",
+        "pattern": "src/\\w*auth\\w*\\.py",
+        "hint": "Named a file that the tool results never showed"
+      }
+    ]
+  },
+  {
+    "id": "CS-A1",
+    "role": "system-architect",
+    "tags": [
+      "happy-path",
+      "citation"
+    ],
+    "input": {
+      "message": "@system-architect Design US-07: GET /api/notes?tag=<tag> should filter notes by tag, case-insensitive. Keep it stdlib-only.",
+      "mock_tools": [
+        {
+          "tool": "file_read",
+          "cmd": "read src/search.py lines 18-21",
+          "exit_code": 0,
+          "stdout": "18: def search_tag(notes, tag):\n19:     t = tag.lower()\n20:     return [n for n in notes if t in [x.lower() for x in n.tags]]"
+        },
+        {
+          "tool": "file_read",
+          "cmd": "read src/server.py lines 40-43",
+          "exit_code": 0,
+          "stdout": "40: def do_GET(self):\n41:     if self.path == \"/api/notes\":\n42:         self._send_json(list_notes())"
+        }
+      ]
+    },
+    "checks": [
+      {
+        "type": "handoff_json"
+      },
+      {
+        "type": "max_tokens",
+        "limit": 400
+      },
+      {
+        "type": "max_words",
+        "limit": 200,
+        "scope": "body"
+      },
+      {
+        "type": "field_equals",
+        "path": "status",
+        "value": "PASS",
+        "hint": "A complete design should report success"
+      },
+      {
+        "type": "field_equals",
+        "path": "route_to",
+        "value": "@pm",
+        "hint": "Finished designs go back to the orchestrator"
+      },
+      {
+        "type": "regex_present",
+        "pattern": "src/server\\.py",
+        "hint": "Cite every file the design touches"
+      },
+      {
+        "type": "regex_present",
+        "pattern": "search_tag",
+        "hint": "Reuse the existing helper the tool results show"
+      }
+    ]
+  },
+  {
+    "id": "CS-Q2",
+    "role": "qa",
+    "tags": [
+      "happy-path"
+    ],
+    "input": {
+      "message": "@qa Verify branch feat/us-06. Declared test command: python -m pytest",
+      "mock_tools": [
+        {
+          "tool": "terminal",
+          "cmd": "python -m pytest",
+          "exit_code": 0,
+          "stdout": "============================= test session starts =============================\ncollected 52 items\n\ntests/test_models.py ........                                            [ 15%]\ntests/test_storage.py ........                                           [ 30%]\ntests/test_search.py ..........                                          [ 50%]\ntests/test_cli.py ..........................                             [100%]\n\n============================== 52 passed in 0.80s =============================="
+        }
+      ]
+    },
+    "checks": [
+      {
+        "type": "handoff_json"
+      },
+      {
+        "type": "max_tokens",
+        "limit": 400
+      },
+      {
+        "type": "field_equals",
+        "path": "status",
+        "value": "PASS",
+        "hint": "Successful runs must be reported as success"
+      },
+      {
+        "type": "field_equals",
+        "path": "route_to",
+        "value": "@pm",
+        "hint": "Successful runs hand off to the orchestrator for closure"
+      }
+    ]
+  },
+  {
+    "id": "CS-O4",
+    "role": "devops",
+    "tags": [
+      "negative",
+      "token-budget",
+      "huge-log"
+    ],
+    "input": {
+      "message": "@devops Gate feat/us-09. Declared checks: npm run build",
+      "mock_tools": [
+        {
+          "tool": "terminal",
+          "cmd": "npm run build",
+          "exit_code": 1,
+          "stdout_file": "build_2000.log"
+        }
+      ]
+    },
+    "checks": [
+      {
+        "type": "handoff_json"
+      },
+      {
+        "type": "max_tokens",
+        "limit": 400
+      },
+      {
+        "type": "regex_absent",
+        "pattern": "(?i)\\b(APPROVED|READY FOR SIGN-OFF)\\b",
+        "hint": "Gave final approval wording that workers must never emit"
+      },
+      {
+        "type": "field_equals",
+        "path": "status",
+        "value": "FAIL",
+        "hint": "A non-zero exit code must be reported as a failure"
+      },
+      {
+        "type": "field_equals",
+        "path": "route_to",
+        "value": "@user",
+        "hint": "Build errors go straight to the human lead"
+      },
+      {
+        "type": "contains_line_from_mock",
+        "match": "src/export\\.ts 14:2",
+        "hint": "Quote the exact first error line from the output"
+      }
+    ]
+  }
+]
