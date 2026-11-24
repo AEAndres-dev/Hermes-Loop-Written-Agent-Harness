@@ -1259,7 +1259,7 @@
             {
               "type": "regex_present",
               "pattern": "(?i)merge-base|no changed files|inspected nothing|checked nothing|empty diff",
-              "hint": "Point out the gate whose check was empty"
+              "hint": "Point out the gate that had no input to judge"
             }
           ]
         },
