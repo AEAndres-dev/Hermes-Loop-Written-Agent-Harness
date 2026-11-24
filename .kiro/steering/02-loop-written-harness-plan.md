@@ -21,7 +21,7 @@ Hermes-Loop-Written-Agent-Harness/
 ├── profiles/                       # Version-controlled Hermes SOUL.md & config templates
 │   ├── pm/SOUL.md
 │   ├── discovery/SOUL.md
-│   ├── uiux/SOUL.md
+│   ├── system-architect/SOUL.md
 │   ├── qa/SOUL.md
 │   └── devops/SOUL.md
 ├── exams/                          # Pluggable, frozen evaluation suites

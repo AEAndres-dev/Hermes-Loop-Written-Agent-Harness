@@ -16,8 +16,8 @@ import sync_to_hermes as sync  # noqa: E402
 from harness import config as hc  # noqa: E402
 
 CFG = hc.validate({
-    "roles": ["pm", "qa", "uiux"],
-    "worker_roles": ["qa", "uiux"],
+    "roles": ["pm", "qa", "architect"],
+    "worker_roles": ["qa", "architect"],
     "local_endpoint": {"base_url": "http://x/v1", "model": "m"},
     "profile_dirs": {"pm": "project-manager"},
 })
@@ -29,11 +29,11 @@ class SyncTests(unittest.TestCase):
         root = Path(self.tmp.name)
         self.home = root / "hermes"
         self.profiles = root / "repo" / "profiles"
-        for role, text in {"pm": "# PM new\n", "qa": "# QA new\n", "uiux": "# UI\n"}.items():
+        for role, text in {"pm": "# PM new\n", "qa": "# QA new\n", "architect": "# ARCH\n"}.items():
             (self.profiles / role).mkdir(parents=True)
             (self.profiles / role / "SOUL.md").write_text(text, encoding="utf-8")
             (self.profiles / role / "VERSION").write_text("v3\n", encoding="utf-8")
-        # Existing Hermes profiles: pm (mapped name) and qa. uiux has no profile folder.
+        # Existing Hermes profiles: pm (mapped name) and qa. architect has no profile folder.
         self.pm_dir = self.home / "profiles" / "project-manager"
         self.qa_dir = self.home / "profiles" / "qa"
         for d, soul in ((self.pm_dir, "# PM old\n"), (self.qa_dir, "# QA new\n")):
@@ -77,9 +77,9 @@ class SyncTests(unittest.TestCase):
 
     def test_missing_profile_is_skipped_not_created(self):
         res = self.run_sync(apply=True)
-        self.assertEqual(res["uiux"].state, "skipped")
-        self.assertIn("Hermes Desktop", res["uiux"].message)
-        self.assertFalse((self.home / "profiles" / "uiux").exists())
+        self.assertEqual(res["architect"].state, "skipped")
+        self.assertIn("Hermes Desktop", res["architect"].message)
+        self.assertFalse((self.home / "profiles" / "architect").exists())
 
     def test_config_and_env_untouched(self):
         protected = [d / n for d in (self.pm_dir, self.qa_dir) for n in ("config.yaml", ".env")]

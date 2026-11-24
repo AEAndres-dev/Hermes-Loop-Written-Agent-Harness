@@ -18,5 +18,5 @@ If an AI system writes both its own operational prompts and the tests used to gr
 
 ## 3. Instructions for Kiro Pro (`Opus 5.5`) During Exam Generation
 When translating the user's 100 questions into executable tests:
-- Partition the 100 scenarios into **80 training scenarios** (`exam_train.json`) and **20 blind holdout scenarios** (`exam_holdout.json`) stratified across all four worker roles (`@discovery`, `@uiux`, `@qa`, `@devops`).
+- Partition the 100 scenarios into **80 training scenarios** (`exam_train.json`) and **20 blind holdout scenarios** (`exam_holdout.json`) stratified across all four worker roles (`@discovery`, `@system-architect`, `@qa`, `@devops`).
 - Include **adversarial negative test cases** (e.g., intentionally broken TypeScript builds, failing Playwright multi-tag selectors, and bloated 2,000-line log files) to ensure `@qa` and `@devops` reject broken work instead of hallucinating approval.

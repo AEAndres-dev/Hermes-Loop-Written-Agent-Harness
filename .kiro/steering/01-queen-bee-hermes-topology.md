@@ -11,7 +11,7 @@ To operate within free cloud API limits (RPM/RPD/TPM) while maximizing local GPU
 | :--- | :--- | :--- | :--- | :--- |
 | **`@pm`** | Queen Bee (Executive Orchestrator) | **Cloud Free Tier:** `Nemotron 3.5 Super VL` | `kanban`, `file_read` (metadata/specs only) | Max 3 cloud calls per User Story. Never reads raw logs or large files. |
 | **`@discovery`** | Product Discovery & Alignment | **Local:** `MiMo-V2.6-Distill-Qwen-9B` (Q4_K_M) | `file_search`, `grep`, `file_read` | Output capped at <150 words; returns TypeScript interfaces and file paths only. |
-| **`@uiux`** | UI/UX & Component Spec | **Local:** `MiMo-V2.6-Distill-Qwen-9B` (Q4_K_M) | `file_read`, `browser` (Playwright screenshot) | Outputs Tailwind class tokens, component hierarchy, and DOM layout checks. |
+| **`@system-architect`** | Senior System Architect | **Local:** `MiMo-V2.6-Distill-Qwen-9B` (Q4_K_M) | `file_search`, `grep`, `file_read` | Outputs a short technical design: affected modules, API/schema changes, risks and dependency/license flags. |
 | **`@qa`** | Deterministic QA Gate | **Local:** `MiMo-V2.6-Distill-Qwen-9B` (Q4_K_M) | `terminal` (test runners), `browser` (Playwright) | Must run compound test scripts; extracts exact `stderr` lines on failure. |
 | **`@devops`** | Build, Typecheck & Git Hygiene | **Local:** `MiMo-V2.6-Distill-Qwen-9B` (Q4_K_M) | `terminal` (`tsc`, `vite build`, `git`), `github` | Enforces `exit_code == 0` before `@qa` runs; bounces compile errors directly to `@user`. |
 

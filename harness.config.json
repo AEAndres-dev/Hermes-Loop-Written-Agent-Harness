@@ -1,11 +1,11 @@
 {
   "hermes_home": null,
-  "roles": ["pm", "discovery", "uiux", "qa", "devops"],
-  "worker_roles": ["discovery", "uiux", "qa", "devops"],
+  "roles": ["pm", "discovery", "system-architect", "qa", "devops"],
+  "worker_roles": ["discovery", "system-architect", "qa", "devops"],
   "profile_dirs": {
     "pm": "project-manager",
     "discovery": "product-discovery",
-    "uiux": "uiux",
+    "system-architect": "system-architect",
     "qa": "qa-safety",
     "devops": "devops-bot"
   },

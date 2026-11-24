@@ -6,8 +6,8 @@ inclusion: manual
 ## Daytime Production Flow (Building the App)
 1. **Story Intake (`@user` -> `@pm`):**
    `@user` posts in Hermes: `"@pm Spec out US-04: Pastel color-coding for sticky notes and #tag filtering."`
-2. **Local Context Gathering (`@pm` -> `@discovery` & `@uiux`):**
-   `@pm` (Nemotron) delegates repo inspection to local workers. `@discovery` greps `src/types/note.ts` and returns the interface in <120 words; `@uiux` inspects `App.tsx` and returns Tailwind color tokens and filter-bar placement in <120 words.
+2. **Local Context Gathering (`@pm` -> `@discovery` & `@system-architect`):**
+   `@pm` (Nemotron) delegates repo inspection to local workers. `@discovery` greps `src/types/note.ts` and returns the interface in <120 words; `@system-architect` reads the affected modules and returns a short technical design (files to touch, schema changes, risks) in <200 words.
 3. **Dev Story Lock (`@pm` -> `@user`):**
    `@pm` synthesizes both local briefs into a structured Dev Story with explicit acceptance criteria and hands off to `@user` in VS Code Cline.
 4. **Implementation (`@user` + Cline / Nemotron):**
