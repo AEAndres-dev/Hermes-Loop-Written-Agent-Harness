@@ -1,0 +1,216 @@
+1: """Storage layer for notes.json."""
+2: 
+3: import functools
+4: import json
+5: import os
+6: import threading
+7: import uuid
+8: from datetime import datetime
+9: from pathlib import Path
+10: 
+11: from .models import Note
+12: 
+13: 
+14: DEFAULT_PATH = "data/notes.json"
+15: 
+16: _RLOCK = threading.RLock()
+17: 
+18: 
+19: def _synchronized(func):
+20:     """Module-level re-entrant lock that guards the load -> mutate -> save paths."""
+21:     @functools.wraps(func)
+22:     def _wrapper(*args, **kwargs):
+23:         with _RLOCK:
+24:             return func(*args, **kwargs)
+25:     return _wrapper
+26: 
+27: 
+28: CURRENT_SCHEMA_VERSION = 2
+29: 
+30: 
+31: def _migrate_note(item):
+32:     """Upgrade a persisted note to the current schema (idempotent, data-loss-free).
+33: 
+34:     v1 (schema_version absent) -> v2 by setting schema_version on the Note.
+35:     Identical versions load as-is; future versions (> current) are rejected
+36:     as read-only so they can never be silently overwritten.
+37:     """
+38:     if not isinstance(item, dict):
+39:         raise ValueError("Malformed note entry")
+40:     version = item.get("schema_version", 1)
+41:     if version > CURRENT_SCHEMA_VERSION:
+42:         raise ValueError("Future schema version %s; store is read-only" % version)
+43:     note = Note.from_dict(item)
+44:     note.schema_version = CURRENT_SCHEMA_VERSION
+45:     return note
+46: 
+47: 
+48: def _now():
+49:     return datetime.now().isoformat()
+50: 
+51: 
+52: def _resolve_path(path):
+53:     if path is None:
+54:         return DEFAULT_PATH
+55:     return str(path)
+56: 
+57: 
+58: def _coerce_tags(tags):
+59:     if tags is None:
+60:         return []
+61:     if isinstance(tags, str):
+62:         if tags == "":
+63:             return []
+64:         return [t.strip() for t in tags.split(",") if t.strip() != ""]
+65:     if isinstance(tags, (list, tuple)):
+66:         out = []
+67:         for t in tags:
+68:             if isinstance(t, str) and "," in t:
+69:                 out.extend([x.strip() for x in t.split(",") if x.strip() != ""])
+70:             else:
+71:                 val = str(t).strip()
+72:                 if val != "":
+73:                     out.append(val)
+74:         return out
+75:     return [str(tags)]
+76: 
+77: 
+78: def load_notes(path=DEFAULT_PATH):
+79:     p = Path(_resolve_path(path))
+80:     if not p.exists():
+81:         return []
+82:     try:
+83:         with p.open("r", encoding="utf-8") as fh:
+84:             data = json.load(fh)
+85:     except (OSError, json.JSONDecodeError, ValueError) as exc:
+86:         raise ValueError("Malformed notes file: %s" % exc)
+87:     if not isinstance(data, list):
+88:         raise ValueError("notes file must contain a JSON array")
+89:     notes = []
+90:     for item in data:
+91:         try:
+92:             note = _migrate_note(item)
+93:             note.tags = _coerce_tags(note.tags)
+94:             notes.append(note)
+95:         except ValueError as exc:
+96:             raise ValueError("Malformed note entry: %s" % exc)
+97:     return notes
+98: 
+99: 
+100: def save_notes(notes, path=DEFAULT_PATH):
+101:     target = Path(_resolve_path(path))
+102:     target.parent.mkdir(parents=True, exist_ok=True)
+103:     # create a tmp file (prefer the canonical name; fall back if locked/busy)
+104:     tmp = Path(str(target) + ".tmp")
+105:     try:
+106:         fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+107:     except FileExistsError:
+108:         tmp = Path(str(target) + ".tmp." + uuid.uuid4().hex)
+109:         fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+110:     try:
+111:         with os.fdopen(fd, "w", encoding="utf-8") as fh:
+112:             json.dump([n.to_dict() for n in notes], fh, indent=2)
+113:             fh.flush()
+114:         last_exc = None
+115:         for _ in range(50):
+116:             try:
+117:                 os.replace(tmp, target)
+118:                 last_exc = None
+119:                 break
+120:             except OSError as exc:
+121:                 last_exc = exc
+122:         if last_exc is not None:
+123:             raise last_exc
+124:     except Exception:
+125:         try:
+126:             if tmp.exists():
+127:                 tmp.unlink()
+128:         except OSError:
+129:             pass
+130:         raise
+131: 
+132: 
+133: def _resolve_path_arg(path, args, kwargs):
+134:     resolved = path
+135:     for a in args:
+136:         if isinstance(a, str):
+137:             resolved = a
+138:         elif isinstance(a, Path):
+139:             resolved = str(a)
+140:     if resolved is None:
+141:         resolved = kwargs.pop("path", None)
+142:     if resolved is None:
+143:         resolved = kwargs.pop("file", None)
+144:     if resolved is None:
+145:         resolved = DEFAULT_PATH
+146:     return resolved
+147: 
+148: 
+149: def add_note(title, body, tags=None, *args, path=None, due_date=None, **kwargs):
+150:     resolved_path = _resolve_path_arg(path, args, kwargs)
+151:     if "tags" in kwargs and tags is None:
+152:         tags = kwargs.pop("tags")
+153:     coerced = _coerce_tags(tags)
+154:     note = Note(
+155:         id=str(uuid.uuid4()),
+156:         title=title,
+157:         body=body,
+158:         tags=coerced,
+159:         created_at=_now(),
+160:         updated_at=_now(),
+161:         due_date=due_date,
+162:     )
+163:     note.schema_version = CURRENT_SCHEMA_VERSION
+164:     notes = load_notes(resolved_path)
+165:     notes.append(note)
+166:     save_notes(notes, resolved_path)
+167:     return note
+168: 
+169: 
+170: @_synchronized
+171: def delete_note(note_id, *args, path=None, **kwargs):
+172:     resolved_path = _resolve_path_arg(path, args, kwargs)
+173:     notes = load_notes(resolved_path)
+174:     new_notes = [n for n in notes if n.id != note_id]
+175:     if len(new_notes) == len(notes):
+176:         return False
+177:     save_notes(new_notes, resolved_path)
+178:     return True
+179: 
+180: 
+181: @_synchronized
+182: def edit_note(note_id, *args, path=None, **fields):
+183:     updates = {}
+184:     resolved_path = path
+185:     for a in args:
+186:         if isinstance(a, dict):
+187:             updates.update(a)
+188:         elif isinstance(a, str):
+189:             resolved_path = a
+190:         elif isinstance(a, Path):
+191:             resolved_path = str(a)
+192:     if resolved_path is None:
+193:         resolved_path = fields.pop("path", None)
+194:     if resolved_path is None:
+195:         resolved_path = fields.pop("file", None)
+196:     if resolved_path is None:
+197:         resolved_path = DEFAULT_PATH
+198:     updates.update({k: v for k, v in fields.items() if k not in ("path", "file")})
+199:     notes = load_notes(resolved_path)
+200:     for note in notes:
+201:         if note.id == note_id:
+202:             if "title" in updates:
+203:                 note.title = updates["title"]
+204:             if "body" in updates:
+205:                 note.body = updates["body"]
+206:             if "tags" in updates:
+207:                 note.tags = _coerce_tags(updates["tags"])
+208:             if "due_date" in updates:
+209:                 due_date = updates["due_date"]
+210:                 if due_date is not None and not isinstance(due_date, str):
+211:                     raise ValueError("due_date must be a string or None")
+212:                 note.due_date = due_date
+213:             note.updated_at = _now()
+214:             save_notes(notes, resolved_path)
+215:             return note
+216:     return None
