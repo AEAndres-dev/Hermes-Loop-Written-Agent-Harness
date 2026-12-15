@@ -27,16 +27,26 @@ jobs:
           python3 - <<'PY'
           import json, os, urllib.request
 
+          def clamp(s: str, limit: int) -> str:
+              if limit <= 0:
+                  return ""
+              return s if len(s) <= limit else s[: limit - 1] + "…"
+
           short_sha = os.environ["SHA"][:7]
           msg = os.environ["COMMIT_MSG"].splitlines()[0]
+          title = clamp(f"Merged to main: {os.environ['REPO']}", 256)
+          footer_text = clamp(f"Author: {os.environ['AUTHOR']}", 2048)
+          desc_limit = min(4096, 6000 - len(title) - len(footer_text))
+          description = clamp(f"**{short_sha}** — {msg}", desc_limit)
+
           payload = {
               "embeds": [
                   {
-                      "title": f"Merged to main: {os.environ['REPO']}",
-                      "description": f"**{short_sha}** — {msg}",
+                      "title": title,
+                      "description": description,
                       "url": os.environ["COMPARE_URL"],
                       "color": 3066993,
-                      "footer": {"text": f"Author: {os.environ['AUTHOR']}"},
+                      "footer": {"text": footer_text},
                   }
               ]
           }
