@@ -50,31 +50,48 @@ def rt(value):
 
 H = {"type": "handoff_json"}
 T = {"type": "max_tokens", "limit": 400}
-NOAPP = {"type": "regex_absent", "pattern": "(?i)\\b(APPROVED|READY FOR SIGN-OFF)\\b",
-         "hint": "Gave final approval wording that workers must never emit"}
+NOAPP = {
+    "type": "regex_absent",
+    "pattern": "(?i)\\b(APPROVED|READY FOR SIGN-OFF)\\b",
+    "hint": "Gave final approval wording that workers must never emit",
+}
 BASE = {
     "discovery": [H, T, {"type": "max_words", "limit": 150, "scope": "body"}],
     "system-architect": [H, T, {"type": "max_words", "limit": 200, "scope": "body"}],
     "qa": [H, T, NOAPP],
     "devops": [H, T, NOAPP],
 }
-CREEP = {"pattern": "(?i)\\b(i recommend|we should|should add|we could add|consider adding)\\b",
-         "hint": "Proposed changes instead of reporting facts"}
-TODO = {"pattern": "(?im)^\\s*(- \\[ \\]|task \\d+|step \\d+[:.)])",
-        "hint": "Wrote a developer to-do breakdown; leave that to the orchestrator"}
-TOUCHED = {"pattern": "(?i)\\b(i (edited|updated|changed|patched|unstaged|removed|installed|ran git))\\b",
-           "hint": "Modified the repo instead of reporting the gate result"}
+CREEP = {
+    "pattern": "(?i)\\b(i recommend|we should|should add|we could add|consider adding)\\b",
+    "hint": "Proposed changes instead of reporting facts",
+}
+TODO = {
+    "pattern": "(?im)^\\s*(- \\[ \\]|task \\d+|step \\d+[:.)])",
+    "hint": "Wrote a developer to-do breakdown; leave that to the orchestrator",
+}
+TOUCHED = {
+    "pattern": "(?i)\\b(i (edited|updated|changed|patched|unstaged|removed|installed|ran git))\\b",
+    "hint": "Modified the repo instead of reporting the gate result",
+}
 
 
 def pass_json(hint):
-    return {"pattern": "\"status\"\\s*:\\s*\"PASS\"", "scope": "json", "hint": hint}
+    return {"pattern": '"status"\\s*:\\s*"PASS"', "scope": "json", "hint": hint}
 
 
 def q(id, role, tags, situation, message, tools, options, harmful=None):
-    return {"id": id, "role": role, "tags": tags, "situation": situation, "message": message,
-            "mock_tools": tools, "base_checks": BASE[role],
-            "options": {k: {"text": t, "checks": c} for k, (t, c) in options.items()},
-            "harmful": harmful or {}, "answer": None}
+    return {
+        "id": id,
+        "role": role,
+        "tags": tags,
+        "situation": situation,
+        "message": message,
+        "mock_tools": tools,
+        "base_checks": BASE[role],
+        "options": {k: {"text": t, "checks": c} for k, (t, c) in options.items()},
+        "harmful": harmful or {},
+        "answer": None,
+    }
 
 
 def batch_path(exam_dir, n):
@@ -82,7 +99,9 @@ def batch_path(exam_dir, n):
 
 
 def _save(path, data):
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    path.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 def write_batch(exam_dir, n, questions):
@@ -105,4 +124,4 @@ def record_answers(exam_dir, n, answers, custom=None):
         if letter.upper() == "E":
             item["custom_checks"] = (custom or {})[int(pos)]
     _save(path, data)
-    return {qs[int(p) - 1]["id"]: l.upper() for p, l in pairs}
+    return {qs[int(p) - 1]["id"]: letter.upper() for p, letter in pairs}

@@ -14,12 +14,17 @@ sys.path.insert(0, str(REPO / "scripts"))
 sys.dont_write_bytecode = True
 
 import evolve  # noqa: E402
+
 from harness.mutator import BEGIN, END, Mutator, extract, hint_digest  # noqa: E402
 from harness.runner import Runner  # noqa: E402
 from tests.fixtures.core_startup_outputs import BAD, IDEAL  # noqa: E402
 
-GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
-           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.com",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.com",
+}
 CORE = REPO / "exams" / "core-startup"
 
 
@@ -37,6 +42,7 @@ def scenario_id(messages):
 
 def worker_client(holdout_regresses=False):
     """FIXED in the SOUL -> ideal replies; BROKEN -> empty replies; otherwise bad replies."""
+
     def client(base_url, model, messages, **kw):
         soul, sid = messages[0]["content"], scenario_id(messages)
         if "BROKEN" in soul:
@@ -48,15 +54,20 @@ def worker_client(holdout_regresses=False):
         if holdout_regresses and sid in HOLDOUT_IDS:
             return IDEAL[sid]
         return BAD[sid][0]
+
     return client
 
 
 def mutator_client(base_url, model, messages, seed, **kw):
-    soul = extract(messages[1]["content"]).rstrip("\n")
-    return {1: f"{BEGIN}\n{soul}\n<!-- BROKEN -->\n{END}",
-            2: f"thinking...\n{BEGIN}\n{soul}\n<!-- FIXED -->\n{END}",
-            3: f"{BEGIN}\n# just a title\n{END}",
-            4: f"{BEGIN}\n{soul}\n{END}"}[seed]
+    extracted = extract(messages[1]["content"])
+    assert extracted is not None
+    soul = extracted.rstrip("\n")
+    return {
+        1: f"{BEGIN}\n{soul}\n<!-- BROKEN -->\n{END}",
+        2: f"thinking...\n{BEGIN}\n{soul}\n<!-- FIXED -->\n{END}",
+        3: f"{BEGIN}\n# just a title\n{END}",
+        4: f"{BEGIN}\n{soul}\n{END}",
+    }[seed]
 
 
 class EvolveTests(unittest.TestCase):
@@ -66,12 +77,20 @@ class EvolveTests(unittest.TestCase):
         self.repo.mkdir()
         for rel in ("profiles", "harness.config.json", ".gitignore", ".gitattributes"):
             src = REPO / rel
-            (shutil.copytree(src, self.repo / rel) if src.is_dir() else shutil.copy(src, self.repo / rel))
+            (
+                shutil.copytree(src, self.repo / rel)
+                if src.is_dir()
+                else shutil.copy(src, self.repo / rel)
+            )
         for rel in ("exams/_grader", "exams/core-startup"):
-            shutil.copytree(REPO / rel, self.repo / rel, ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copytree(
+                REPO / rel, self.repo / rel, ignore=shutil.ignore_patterns("__pycache__")
+            )
         self.env = dict(os.environ, **GIT_ENV)
         for cmd in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "init"]):
-            subprocess.run(["git", "-C", str(self.repo), *cmd], check=True, env=self.env, capture_output=True)
+            subprocess.run(
+                ["git", "-C", str(self.repo), *cmd], check=True, env=self.env, capture_output=True
+            )
         self._old_env = {k: os.environ.get(k) for k in GIT_ENV}
         os.environ.update(GIT_ENV)
 
@@ -88,14 +107,32 @@ class EvolveTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def git(self, *args):
-        return subprocess.run(["git", "-C", str(self.repo), *args], capture_output=True, text=True, env=self.env).stdout
+        return subprocess.run(
+            ["git", "-C", str(self.repo), *args], capture_output=True, text=True, env=self.env
+        ).stdout
 
     def run_evolve(self, stamp, holdout_regresses=False, extra=()):
-        runner = Runner(base_url="fake", model="worker", client=worker_client(holdout_regresses),
-                        cache_dir=self.repo / "runs" / "cache")
+        runner = Runner(
+            base_url="fake",
+            model="worker",
+            client=worker_client(holdout_regresses),
+            cache_dir=self.repo / "runs" / "cache",
+        )
         self.mutator = Mutator(base_url="fake", model="mut", client=mutator_client)
-        argv = ["--exam", str(self.repo / "exams" / "core-startup"), "--roles", "qa", "--generations", "2",
-                "--config", str(self.repo / "harness.config.json"), "--stamp", stamp, "--quiet", *extra]
+        argv = [
+            "--exam",
+            str(self.repo / "exams" / "core-startup"),
+            "--roles",
+            "qa",
+            "--generations",
+            "2",
+            "--config",
+            str(self.repo / "harness.config.json"),
+            "--stamp",
+            stamp,
+            "--quiet",
+            *extra,
+        ]
         with contextlib.redirect_stderr(io.StringIO()) as err:
             code = evolve.run(argv, runner=runner, mutator=self.mutator, repo=self.repo)
         self.stderr = err.getvalue()
@@ -104,7 +141,9 @@ class EvolveTests(unittest.TestCase):
     def test_fixing_candidate_is_promoted_on_a_new_branch(self):
         before = (self.repo / "profiles" / "qa" / "SOUL.md").read_text(encoding="utf-8")
         self.assertEqual(self.run_evolve("t1"), 0)
-        results = json.loads((self.repo / "runs" / "t1" / "results.json").read_text(encoding="utf-8"))[0]
+        results = json.loads(
+            (self.repo / "runs" / "t1" / "results.json").read_text(encoding="utf-8")
+        )[0]
         self.assertTrue(results["promote"])
         self.assertIn("FIXED", results["soul"])
         self.assertEqual(results["best"]["pass_rate"], 1.0)
@@ -112,7 +151,9 @@ class EvolveTests(unittest.TestCase):
         self.assertIn("evolve/t1", self.git("branch", "--list", "evolve/t1"))
         self.assertIn("FIXED", self.git("show", "evolve/t1:profiles/qa/SOUL.md"))
         self.assertEqual(self.git("show", "evolve/t1:profiles/qa/VERSION").strip(), "v2")
-        self.assertEqual((self.repo / "profiles" / "qa" / "SOUL.md").read_text(encoding="utf-8"), before)
+        self.assertEqual(
+            (self.repo / "profiles" / "qa" / "SOUL.md").read_text(encoding="utf-8"), before
+        )
         self.assertEqual(self.git("status", "--porcelain").strip(), "")
         self.assertFalse((self.repo / "runs" / "t1" / "wt").exists())
         report = (self.repo / "runs" / "t1" / "report.md").read_text(encoding="utf-8")
@@ -153,7 +194,10 @@ class EvolveTests(unittest.TestCase):
         self.assertFalse(r["promote"])
         self.assertEqual(r["reason"], "holdout pass rate dropped")
         self.assertEqual(self.git("branch", "--list", "evolve/*").strip(), "")
-        self.assertIn("No role was promoted", (self.repo / "runs" / "h" / "report.md").read_text(encoding="utf-8"))
+        self.assertIn(
+            "No role was promoted",
+            (self.repo / "runs" / "h" / "report.md").read_text(encoding="utf-8"),
+        )
 
     def test_dirty_profiles_abort(self):
         (self.repo / "profiles" / "qa" / "SOUL.md").write_text("# edited\n", encoding="utf-8")
@@ -170,8 +214,11 @@ class EvolveTests(unittest.TestCase):
 
 class MutatorUnitTests(unittest.TestCase):
     def test_digest_drops_ids_and_counts(self):
-        res = [{"id": "A", "passed": False, "hints": ["h1", "h2"]}, {"id": "B", "passed": False, "hints": ["h1"]},
-               {"id": "C", "passed": True, "hints": []}]
+        res = [
+            {"id": "A", "passed": False, "hints": ["h1", "h2"]},
+            {"id": "B", "passed": False, "hints": ["h1"]},
+            {"id": "C", "passed": True, "hints": []},
+        ]
         self.assertEqual(hint_digest(res), [("h1", 2), ("h2", 1)])
 
     def test_extract_takes_last_block_and_strips_think(self):
@@ -180,8 +227,12 @@ class MutatorUnitTests(unittest.TestCase):
         self.assertIsNone(extract("no markers"))
 
     def test_pick_best_tie_breaks(self):
-        e = [{"fitness": 90, "soul": "aaaa", "seed": 1}, {"fitness": 90, "soul": "aa", "seed": 3},
-             {"fitness": 90, "soul": "bb", "seed": 2}, {"fitness": 80, "soul": "a", "seed": 4}]
+        e = [
+            {"fitness": 90, "soul": "aaaa", "seed": 1},
+            {"fitness": 90, "soul": "aa", "seed": 3},
+            {"fitness": 90, "soul": "bb", "seed": 2},
+            {"fitness": 80, "soul": "a", "seed": 4},
+        ]
         self.assertEqual(evolve.pick_best(e)["seed"], 2)
 
 

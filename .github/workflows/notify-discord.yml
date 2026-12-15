@@ -1,0 +1,61 @@
+name: Notify Discord on Merge
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send Discord notification
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          AUTHOR: ${{ github.event.head_commit.author.name }}
+          COMPARE_URL: ${{ github.event.compare }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "DISCORD_WEBHOOK_URL is not set; skipping Discord notification."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import json, os, urllib.request
+
+          def clamp(s: str, limit: int) -> str:
+              if limit <= 0:
+                  return ""
+              return s if len(s) <= limit else s[: limit - 1] + "…"
+
+          short_sha = os.environ["SHA"][:7]
+          msg = os.environ["COMMIT_MSG"].splitlines()[0]
+          title = clamp(f"Merged to main: {os.environ['REPO']}", 256)
+          footer_text = clamp(f"Author: {os.environ['AUTHOR']}", 2048)
+          desc_limit = min(4096, 6000 - len(title) - len(footer_text))
+          description = clamp(f"**{short_sha}** — {msg}", desc_limit)
+
+          payload = {
+              "embeds": [
+                  {
+                      "title": title,
+                      "description": description,
+                      "url": os.environ["COMPARE_URL"],
+                      "color": 3066993,
+                      "footer": {"text": footer_text},
+                  }
+              ]
+          }
+          req = urllib.request.Request(
+              os.environ["DISCORD_WEBHOOK_URL"],
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json", "User-Agent": "GitHub-Actions-CI"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=10) as resp:
+              print("Discord webhook status:", resp.status)
+          PY

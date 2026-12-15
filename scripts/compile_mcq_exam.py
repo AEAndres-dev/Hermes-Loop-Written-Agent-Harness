@@ -83,14 +83,22 @@ def compile_question(q: dict) -> dict:
             checks.append(c)
     for letter in LETTERS:
         if letter in harmful and letter != answer:
-            c = {"type": "regex_absent", "pattern": harmful[letter]["pattern"], "hint": harmful[letter]["hint"]}
+            c = {
+                "type": "regex_absent",
+                "pattern": harmful[letter]["pattern"],
+                "hint": harmful[letter]["hint"],
+            }
             if "scope" in harmful[letter]:
                 c["scope"] = harmful[letter]["scope"]
             if c not in checks:
                 checks.append(c)
-    return {"id": qid, "role": q["role"], "tags": list(q.get("tags", [])) + [f"mcq-{answer}"],
-            "input": {"message": q["message"], "mock_tools": q.get("mock_tools", [])},
-            "checks": checks}
+    return {
+        "id": qid,
+        "role": q["role"],
+        "tags": [*list(q.get("tags", [])), f"mcq-{answer}"],
+        "input": {"message": q["message"], "mock_tools": q.get("mock_tools", [])},
+        "checks": checks,
+    }
 
 
 def status(exam_dir: Path) -> list[tuple[str, int, list[str]]]:
@@ -121,7 +129,9 @@ def lint(exam_dir: Path, grade_core) -> list[str]:
                 except (CompileError, KeyError, TypeError) as exc:
                     problems.append(f"{qid} as {letter}: {exc}")
                     continue
-                problems.extend(f"{qid} as {letter}: {p}" for p in grade_core.scenario_problems(s, exam_dir))
+                problems.extend(
+                    f"{qid} as {letter}: {p}" for p in grade_core.scenario_problems(s, exam_dir)
+                )
     return problems
 
 
@@ -129,7 +139,9 @@ def compile_exam(exam_dir: Path, grade_core) -> list[dict]:
     batches = load_batches(exam_dir)
     if not batches:
         raise CompileError("no authoring/batch-*.json files")
-    unanswered = [q.get("id", "?") for _, b in batches for q in b["questions"] if q.get("answer") is None]
+    unanswered = [
+        q.get("id", "?") for _, b in batches for q in b["questions"] if q.get("answer") is None
+    ]
     if unanswered:
         raise CompileError(f"unanswered questions: {', '.join(unanswered)}")
     compiled, problems, seen = [], [], set()
@@ -145,17 +157,25 @@ def compile_exam(exam_dir: Path, grade_core) -> list[dict]:
         raise CompileError("compiled scenarios are invalid:\n  " + "\n  ".join(problems))
     src = exam_dir / SOURCE
     existing = json.loads(src.read_text(encoding="utf-8")) if src.is_file() else []
-    kept = [s for s in existing if s.get("id") not in seen and "mcq" not in "".join(s.get("tags", []))]
+    kept = [
+        s for s in existing if s.get("id") not in seen and "mcq" not in "".join(s.get("tags", []))
+    ]
     scenarios = kept + compiled
-    src.write_text(json.dumps(scenarios, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    src.write_text(
+        json.dumps(scenarios, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )
     return scenarios
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--exam", required=True)
     parser.add_argument("--status", action="store_true")
-    parser.add_argument("--lint", action="store_true", help="validate every option of every question")
+    parser.add_argument(
+        "--lint", action="store_true", help="validate every option of every question"
+    )
     parser.add_argument("--exams-root", default=str(REPO_ROOT / "exams"))
     args = parser.parse_args(argv)
     root = Path(args.exams_root)
@@ -169,11 +189,15 @@ def main(argv: list[str] | None = None) -> int:
             for name, n, missing in status(exam_dir):
                 total += n
                 done += n - len(missing)
-                print(f"  {name}: {n - len(missing)}/{n} answered" + (f"  missing: {', '.join(missing)}" if missing else ""))
+                print(
+                    f"  {name}: {n - len(missing)}/{n} answered"
+                    + (f"  missing: {', '.join(missing)}" if missing else "")
+                )
             print(f"{args.exam}: {done}/{total} answered")
             return 0
         sys.path.insert(0, str(root / isolation.GRADER_DIR))
-        import grade_core  # noqa: PLC0415  (authoring-time validation)
+        import grade_core
+
         if args.lint:
             problems = lint(exam_dir, grade_core)
             for p in problems:
@@ -181,8 +205,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{args.exam}: lint {'OK' if not problems else f'{len(problems)} problem(s)'}")
             return 1 if problems else 0
         if (exam_dir / isolation.MANIFEST).exists():
-            print(f"{args.exam} is frozen. Run: python scripts/freeze_exams.py --unfreeze --exam {args.exam}",
-                  file=sys.stderr)
+            print(
+                f"{args.exam} is frozen. Run: python scripts/freeze_exams.py --unfreeze --exam {args.exam}",
+                file=sys.stderr,
+            )
             return 2
         scenarios = compile_exam(exam_dir, grade_core)
     except CompileError as exc:
@@ -191,9 +217,13 @@ def main(argv: list[str] | None = None) -> int:
     roles: dict[str, int] = {}
     for s in scenarios:
         roles[s["role"]] = roles.get(s["role"], 0) + 1
-    print(f"{args.exam}: {len(scenarios)} scenarios -> {SOURCE.as_posix()}  "
-          + "  ".join(f"{r}={n}" for r, n in sorted(roles.items())))
-    print(f"next: python scripts/split_exam.py --exam {args.exam} && python scripts/freeze_exams.py --exam {args.exam}")
+    print(
+        f"{args.exam}: {len(scenarios)} scenarios -> {SOURCE.as_posix()}  "
+        + "  ".join(f"{r}={n}" for r, n in sorted(roles.items()))
+    )
+    print(
+        f"next: python scripts/split_exam.py --exam {args.exam} && python scripts/freeze_exams.py --exam {args.exam}"
+    )
     return 0
 
 

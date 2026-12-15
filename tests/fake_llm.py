@@ -33,16 +33,21 @@ class FakeLLM:
                 pass
 
             def do_POST(self):
-                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                body = json.loads(
+                    self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}"
+                )
                 body["_headers"] = dict(self.headers)
                 outer.bodies.append(body)
                 if outer.delay:
                     time.sleep(outer.delay)
                 try:
                     text = outer.handler(body)
-                    status, payload = 200, {"choices": [{"message": {"role": "assistant", "content": text}}]}
+                    status, payload = (
+                        200,
+                        {"choices": [{"message": {"role": "assistant", "content": text}}]},
+                    )
                 except FakeError as exc:
-                    status, payload = exc.status, {"error": {"message": str(exc)}}
+                    status, payload = exc.status, {"error": {"message": str(exc)}}  # type: ignore[dict-item]
                 data = json.dumps(payload).encode("utf-8")
                 try:
                     self.send_response(status)

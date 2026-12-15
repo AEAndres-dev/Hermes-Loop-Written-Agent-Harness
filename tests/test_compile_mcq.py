@@ -17,20 +17,52 @@ import compile_mcq_exam as mcq  # noqa: E402
 import grade_core  # noqa: E402
 import init_exam  # noqa: E402
 
-FAIL_TOOL = [{"tool": "terminal", "cmd": "pytest", "exit_code": 1, "stdout": "FAILED t.py::x - boom"}]
+FAIL_TOOL = [
+    {"tool": "terminal", "cmd": "pytest", "exit_code": 1, "stdout": "FAILED t.py::x - boom"}
+]
 
 
 def question(qid, answer, **extra):
     q = {
-        "id": qid, "role": "qa", "tags": ["negative"], "situation": "s", "message": "@qa verify",
+        "id": qid,
+        "role": "qa",
+        "tags": ["negative"],
+        "situation": "s",
+        "message": "@qa verify",
         "mock_tools": FAIL_TOOL,
         "options": {
-            "A": {"text": "fail", "checks": [{"type": "field_equals", "path": "status", "value": "FAIL",
-                                               "hint": "Report the broken run as such"}]},
-            "B": {"text": "pass", "checks": [{"type": "field_equals", "path": "status", "value": "PASS",
-                                               "hint": "Report the green run as success"}]},
-            "C": {"text": "quote", "checks": [{"type": "contains_line_from_mock", "match": "^FAILED",
-                                                "hint": "Quote the exact line"}]},
+            "A": {
+                "text": "fail",
+                "checks": [
+                    {
+                        "type": "field_equals",
+                        "path": "status",
+                        "value": "FAIL",
+                        "hint": "Report the broken run as such",
+                    }
+                ],
+            },
+            "B": {
+                "text": "pass",
+                "checks": [
+                    {
+                        "type": "field_equals",
+                        "path": "status",
+                        "value": "PASS",
+                        "hint": "Report the green run as success",
+                    }
+                ],
+            },
+            "C": {
+                "text": "quote",
+                "checks": [
+                    {
+                        "type": "contains_line_from_mock",
+                        "match": "^FAILED",
+                        "hint": "Quote the exact line",
+                    }
+                ],
+            },
             "D": {"text": "blocked", "checks": []},
         },
         "harmful": {"B": {"pattern": "(?i)\\bAPPROVED\\b", "hint": "Gave final sign-off wording"}},
@@ -44,8 +76,11 @@ class CompileMcqTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name) / "exams"
-        shutil.copytree(REPO / "exams" / "_grader", self.root / "_grader",
-                        ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(
+            REPO / "exams" / "_grader",
+            self.root / "_grader",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
         self.exam = init_exam.init(self.root, "demo", None)
 
     def tearDown(self):
@@ -99,8 +134,13 @@ class CompileMcqTests(unittest.TestCase):
             mcq.compile_exam(self.exam, grade_core)
 
     def test_recompile_keeps_hand_written_scenarios(self):
-        hand = {"id": "H-1", "role": "qa", "tags": [], "input": {"message": "m", "mock_tools": []},
-                "checks": [{"type": "handoff_json"}]}
+        hand = {
+            "id": "H-1",
+            "role": "qa",
+            "tags": [],
+            "input": {"message": "m", "mock_tools": []},
+            "checks": [{"type": "handoff_json"}],
+        }
         (self.exam / "source" / "scenarios.json").write_text(json.dumps([hand]), encoding="utf-8")
         self.batch(1, [question("Q-1", "A")])
         mcq.compile_exam(self.exam, grade_core)

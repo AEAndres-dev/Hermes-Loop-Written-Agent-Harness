@@ -73,12 +73,16 @@ def init(exams_root: Path, name: str, source_dir: str | None) -> Path:
     for rel in ("source/scenarios.json", "exam_train.json", "exam_holdout.json"):
         (exam / rel).write_text("[]\n", encoding="utf-8", newline="\n")
     (exam / "grade.py").write_text(GRADE_STUB, encoding="utf-8", newline="\n")
-    (exam / "README.md").write_text(README.format(name=name, source=source_dir or "(not set)"), encoding="utf-8", newline="\n")
+    (exam / "README.md").write_text(
+        README.format(name=name, source=source_dir or "(not set)"), encoding="utf-8", newline="\n"
+    )
     return exam
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--name", required=True)
     parser.add_argument("--source-dir")
     parser.add_argument("--exams-root", default=str(REPO_ROOT / "exams"))

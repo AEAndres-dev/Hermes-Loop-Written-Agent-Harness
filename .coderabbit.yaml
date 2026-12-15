@@ -1,0 +1,30 @@
+language: en-US
+
+reviews:
+  profile: assertive
+  request_changes_workflow: true
+  high_level_summary: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!graphify-out/**"
+    - "!runs/**"
+  path_instructions:
+    - path: "profiles/**/SOUL.md"
+      instructions: >
+        Review for prompt regressions, rule contradictions, or overly brittle
+        exam overfitting. Verify changes remain concise and generalizable.
+    - path: "exams/**"
+      instructions: >
+        Warn if frozen exam scenarios, splits, or MANIFEST.sha256 were modified
+        without explicit justification.
+    - path: "harness/**"
+      instructions: >
+        Enforce Python 3.11+ standard-library-only runtime (no third-party
+        runtime imports), deterministic behavior, and safe file handling.
+    - path: "scripts/**"
+      instructions: >
+        Enforce Python 3.11+ standard-library-only runtime (no third-party
+        runtime imports), safe CLI argument handling, and idempotent file I/O.

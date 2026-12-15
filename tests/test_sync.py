@@ -13,14 +13,17 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 
 import sync_to_hermes as sync  # noqa: E402
+
 from harness import config as hc  # noqa: E402
 
-CFG = hc.validate({
-    "roles": ["pm", "qa", "architect"],
-    "worker_roles": ["qa", "architect"],
-    "local_endpoint": {"base_url": "http://x/v1", "model": "m"},
-    "profile_dirs": {"pm": "project-manager"},
-})
+CFG = hc.validate(
+    {
+        "roles": ["pm", "qa", "architect"],
+        "worker_roles": ["qa", "architect"],
+        "local_endpoint": {"base_url": "http://x/v1", "model": "m"},
+        "profile_dirs": {"pm": "project-manager"},
+    }
+)
 
 
 class SyncTests(unittest.TestCase):
@@ -50,7 +53,10 @@ class SyncTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def run_sync(self, apply):
-        return {r.role: r for r in sync.run(CFG, self.home, self.profiles, CFG["roles"], apply, stamp="T1")}
+        return {
+            r.role: r
+            for r in sync.run(CFG, self.home, self.profiles, CFG["roles"], apply, stamp="T1")
+        }
 
     def snapshot(self):
         return {p: (p.read_bytes(), p.stat().st_mtime) for p in self.home.rglob("*") if p.is_file()}
@@ -72,7 +78,9 @@ class SyncTests(unittest.TestCase):
         backup = self.home / "harness-backups" / "pm" / "T1-SOUL.md"
         self.assertEqual(backup.read_text(encoding="utf-8"), "# PM old\n")
         self.assertEqual(res["pm"].backup, backup)
-        self.assertTrue((self.pm_dir / "HARNESS_VERSION").read_text(encoding="utf-8").startswith("v3 sha256="))
+        self.assertTrue(
+            (self.pm_dir / "HARNESS_VERSION").read_text(encoding="utf-8").startswith("v3 sha256=")
+        )
         self.assertEqual(list(self.pm_dir.glob(".SOUL.md.*.tmp")), [])
 
     def test_missing_profile_is_skipped_not_created(self):
@@ -108,15 +116,29 @@ class SyncTests(unittest.TestCase):
     def test_role_filter_and_cli_dry_run(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = sync.main(["--role", "pm", "--hermes-home", str(self.home),
-                              "--profiles-root", str(self.profiles), "--config", str(REPO / "harness.config.json")])
+            code = sync.main(
+                [
+                    "--role",
+                    "pm",
+                    "--hermes-home",
+                    str(self.home),
+                    "--profiles-root",
+                    str(self.profiles),
+                    "--config",
+                    str(REPO / "harness.config.json"),
+                ]
+            )
         self.assertEqual(code, 0)
         self.assertIn("DRY RUN", out.getvalue())
         self.assertNotIn("[qa]", out.getvalue())
 
     def test_source_never_names_protected_files(self):
         tree = ast.parse((REPO / "scripts" / "sync_to_hermes.py").read_text(encoding="utf-8"))
-        literals = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+        literals = [
+            n.value
+            for n in ast.walk(tree)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str)
+        ]
         code_literals = [s for s in literals if len(s) < 40]
         self.assertFalse(any(s in ("config.yaml", ".env") for s in code_literals))
 

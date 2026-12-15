@@ -27,7 +27,9 @@ from harness.runner import Runner  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--exam", nargs="+", required=True)
     parser.add_argument("--split", choices=("train", "holdout"), default="train")
     parser.add_argument("--role", action="append")
@@ -39,9 +41,16 @@ def main(argv: list[str] | None = None) -> int:
     cfg = harness_config.load(args.config)
     exams = [Path(e).resolve() for e in args.exam]
     roots = {e.parent for e in exams}
-    problems = [p for root in roots for p in isolation.verify_all(root, [e.name for e in exams if e.parent == root])]
+    problems = [
+        p
+        for root in roots
+        for p in isolation.verify_all(root, [e.name for e in exams if e.parent == root])
+    ]
     if problems:
-        print("exam manifests do not verify; refusing to run:\n  " + "\n  ".join(problems), file=sys.stderr)
+        print(
+            "exam manifests do not verify; refusing to run:\n  " + "\n  ".join(problems),
+            file=sys.stderr,
+        )
         return 2
     roles = args.role or cfg["worker_roles"]
     lam = cfg["evolve"]["lambda"]
@@ -57,18 +66,27 @@ def main(argv: list[str] | None = None) -> int:
         t0 = time.time()
         try:
             ev = RoleEval(exams, role, lam)
-            res = ev.run_train(runner, soul) if args.split == "train" else ev.run_holdout(runner, soul)
+            res = (
+                ev.run_train(runner, soul)
+                if args.split == "train"
+                else ev.run_holdout(runner, soul)
+            )
         except GradeError as exc:
             print(f"{role}: {exc}", file=sys.stderr)
             return 2
         secs = time.time() - t0
-        print(f"{role:<18}{res['n']:>4}{res['passed']:>6}{res['pass_rate']:>8.2f}{res['avg_tokens']:>9.1f}"
-              f"{res['fitness']:>10.2f}{secs:>7.0f}")
+        print(
+            f"{role:<18}{res['n']:>4}{res['passed']:>6}{res['pass_rate']:>8.2f}{res['avg_tokens']:>9.1f}"
+            f"{res['fitness']:>10.2f}{secs:>7.0f}"
+        )
         summary[role] = {k: v for k, v in res.items() if k != "outputs"}
         if "outputs" in res:
-            (out_dir / f"{role}-outputs.json").write_text(json.dumps(res["outputs"], indent=2, ensure_ascii=False),
-                                                         encoding="utf-8")
-    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+            (out_dir / f"{role}-outputs.json").write_text(
+                json.dumps(res["outputs"], indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+    (out_dir / "summary.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     print(f"\nmodel calls {runner.calls}, cache hits {runner.hits}, errors {len(runner.errors)}")
     for sid, err in list(runner.errors.items())[:5]:
         print(f"  error {sid}: {err}")

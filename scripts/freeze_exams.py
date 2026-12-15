@@ -1,10 +1,10 @@
 """Freeze, verify or unfreeze exams.
 
-  python scripts/freeze_exams.py --exam NAME [--exam NAME ...]   # validate, write manifest, mark read-only
-  python scripts/freeze_exams.py --verify [--exam NAME ...]      # default: every exam
-  python scripts/freeze_exams.py --unfreeze --exam NAME          # make one exam editable again
-  python scripts/freeze_exams.py --unfreeze-grader               # make exams/_grader editable
-                                                                 # (every exam must be re-frozen after)
+python scripts/freeze_exams.py --exam NAME [--exam NAME ...]   # validate, write manifest, mark read-only
+python scripts/freeze_exams.py --verify [--exam NAME ...]      # default: every exam
+python scripts/freeze_exams.py --unfreeze --exam NAME          # make one exam editable again
+python scripts/freeze_exams.py --unfreeze-grader               # make exams/_grader editable
+                                                               # (every exam must be re-frozen after)
 """
 
 from __future__ import annotations
@@ -24,12 +24,15 @@ DEFAULT_EXAMS = REPO_ROOT / "exams"
 
 def _grade_core(exams_root: Path):
     sys.path.insert(0, str(exams_root / isolation.GRADER_DIR))
-    import grade_core  # noqa: PLC0415  (authoring-time validation only)
+    import grade_core
+
     return grade_core
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--exam", action="append")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--verify", action="store_true")
@@ -79,7 +82,9 @@ def main(argv: list[str] | None = None) -> int:
         n = len(grade_core.load_json_list(root / exam / grade_core.SOURCE_FILE))
         isolation.write_manifest(root, exam)
         note = "  (warning: no scenarios yet)" if n == 0 else ""
-        print(f"{exam}: frozen, {n} scenario(s), {len(isolation.compute(root, exam))} files locked{note}")
+        print(
+            f"{exam}: frozen, {n} scenario(s), {len(isolation.compute(root, exam))} files locked{note}"
+        )
     return code
 
 

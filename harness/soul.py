@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import re
 
-REQUIRED_HEADERS = ("# Identity", "## Scope", "## Hard rules", "## Output contract", "## Escalation")
+REQUIRED_HEADERS = (
+    "# Identity",
+    "## Scope",
+    "## Hard rules",
+    "## Output contract",
+    "## Escalation",
+)
 WORKER_MAX_CHARS = 3000
 PM_MAX_CHARS = 2000
 

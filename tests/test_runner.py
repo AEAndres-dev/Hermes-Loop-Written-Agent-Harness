@@ -1,4 +1,3 @@
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,9 +5,20 @@ from pathlib import Path
 from harness import runner as rn
 from tests.fake_llm import FakeError, FakeLLM
 
-INP = {"id": "X-1", "message": "@qa verify",
-       "mock_tools": [{"tool": "terminal", "cmd": "pytest", "exit_code": 1, "stdout": "FAILED a::b", "stderr": ""},
-                      {"tool": "git", "cmd": "git status", "exit_code": 0, "stdout": "", "stderr": ""}]}
+INP = {
+    "id": "X-1",
+    "message": "@qa verify",
+    "mock_tools": [
+        {
+            "tool": "terminal",
+            "cmd": "pytest",
+            "exit_code": 1,
+            "stdout": "FAILED a::b",
+            "stderr": "",
+        },
+        {"tool": "git", "cmd": "git status", "exit_code": 0, "stdout": "", "stderr": ""},
+    ],
+}
 
 
 class RenderTests(unittest.TestCase):
@@ -48,6 +58,7 @@ class RunnerHttpTests(unittest.TestCase):
     def test_http_error_becomes_failed_scenario_and_is_not_cached(self):
         def boom(body):
             raise FakeError(503, "overloaded")
+
         with FakeLLM(boom) as url:
             r = self.make(url)
             self.assertIsNone(r.run_one("S", INP))
@@ -72,6 +83,7 @@ class RunnerHttpTests(unittest.TestCase):
 
     def test_api_key_from_env(self):
         import os
+
         os.environ["HARNESS_TEST_KEY"] = "abc"
         try:
             self.assertEqual(rn.api_key_from({"api_key_env": "HARNESS_TEST_KEY"}), "abc")
