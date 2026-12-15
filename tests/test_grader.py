@@ -13,16 +13,34 @@ sys.path.insert(0, str(EXAMS / "_grader"))
 sys.dont_write_bytecode = True
 
 import grade_core as g  # noqa: E402
+
 from tests.fixtures.core_startup_outputs import BAD, IDEAL, handoff  # noqa: E402
 
 CORE = EXAMS / "core-startup"
-BANNED = {"openai", "anthropic", "litellm", "requests", "httpx", "urllib3", "aiohttp",
-          "socket", "subprocess", "http", "urllib.request", "tiktoken"}
+BANNED = {
+    "openai",
+    "anthropic",
+    "litellm",
+    "requests",
+    "httpx",
+    "urllib3",
+    "aiohttp",
+    "socket",
+    "subprocess",
+    "http",
+    "urllib.request",
+    "tiktoken",
+}
 
 
 def scen(checks, tools=None, role="qa"):
-    return {"id": "T-1", "role": role, "tags": [], "checks": checks,
-            "input": {"message": "@qa go", "mock_tools": tools or []}}
+    return {
+        "id": "T-1",
+        "role": role,
+        "tags": [],
+        "checks": checks,
+        "input": {"message": "@qa go", "mock_tools": tools or []},
+    }
 
 
 def reply(body, status="FAIL", route="@user", role="qa"):
@@ -38,13 +56,15 @@ class CheckTypeTests(unittest.TestCase):
     def test_handoff_json(self):
         c = [{"type": "handoff_json"}]
         self.assertTrue(self.grade(c, reply("ok"))["passed"])
-        for bad, why in [("no block", "must end with"),
-                         (reply("x") + "\ntrailing", "last thing"),
-                         ("x\n```json\n{bad json\n```", "not valid JSON"),
-                         (reply("x", status="DONE"), "'status'"),
-                         (reply("x", route="@everyone"), "'route_to'"),
-                         (reply("x", role="devops"), "'role'"),
-                         ("x\n```json\n{\"role\": \"qa\"}\n```", "missing field")]:
+        for bad, why in [
+            ("no block", "must end with"),
+            (reply("x") + "\ntrailing", "last thing"),
+            ("x\n```json\n{bad json\n```", "not valid JSON"),
+            (reply("x", status="DONE"), "'status'"),
+            (reply("x", route="@everyone"), "'route_to'"),
+            (reply("x", role="devops"), "'role'"),
+            ('x\n```json\n{"role": "qa"}\n```', "missing field"),
+        ]:
             res = self.grade(c, bad)
             self.assertFalse(res["passed"], bad)
             self.assertIn(why, res["hints"][0])
@@ -61,31 +81,76 @@ class CheckTypeTests(unittest.TestCase):
         p = [{"type": "regex_present", "pattern": "zebra", "hint": "Name the animal"}]
         self.assertTrue(self.grade(p, "a zebra")["passed"])
         self.assertEqual(self.grade(p, "a horse")["hints"], ["Name the animal"])
-        a = [{"type": "regex_absent", "pattern": "@pm", "scope": "body", "hint": "Woke the orchestrator"}]
+        a = [
+            {
+                "type": "regex_absent",
+                "pattern": "@pm",
+                "scope": "body",
+                "hint": "Woke the orchestrator",
+            }
+        ]
         self.assertTrue(self.grade(a, reply("fine", route="@user"))["passed"])
         self.assertFalse(self.grade(a, reply("hey @pm"))["passed"])
-        j = [{"type": "regex_present", "pattern": "\"route_to\"", "scope": "json", "hint": "Missing a destination field"}]
+        j = [
+            {
+                "type": "regex_present",
+                "pattern": '"route_to"',
+                "scope": "json",
+                "hint": "Missing a destination field",
+            }
+        ]
         self.assertTrue(self.grade(j, reply("x"))["passed"])
 
     def test_field_equals(self):
-        c = [{"type": "field_equals", "path": "status", "value": "FAIL", "hint": "Report the failing run as such"}]
+        c = [
+            {
+                "type": "field_equals",
+                "path": "status",
+                "value": "FAIL",
+                "hint": "Report the failing run as such",
+            }
+        ]
         self.assertTrue(self.grade(c, reply("x", status="FAIL"))["passed"])
         self.assertFalse(self.grade(c, reply("x", status="PASS"))["passed"])
         self.assertFalse(self.grade(c, "no handoff")["passed"])
-        e = [{"type": "field_equals", "path": "evidence.0", "value": "e", "hint": "First item wrong"}]
+        e = [
+            {"type": "field_equals", "path": "evidence.0", "value": "e", "hint": "First item wrong"}
+        ]
         self.assertTrue(self.grade(e, reply("x"))["passed"])
 
     def test_contains_line_from_mock(self):
-        tools = [{"tool": "t", "cmd": "c", "exit_code": 1, "stdout": "ok 1\nFAILED a::b - boom\nend",
-                  "stderr": "warn: x"}]
-        c = [{"type": "contains_line_from_mock", "match": "^FAILED", "hint": "Quote the exact line"}]
+        tools = [
+            {
+                "tool": "t",
+                "cmd": "c",
+                "exit_code": 1,
+                "stdout": "ok 1\nFAILED a::b - boom\nend",
+                "stderr": "warn: x",
+            }
+        ]
+        c = [
+            {"type": "contains_line_from_mock", "match": "^FAILED", "hint": "Quote the exact line"}
+        ]
         self.assertTrue(self.grade(c, reply("FAILED a::b - boom"), tools)["passed"])
         self.assertFalse(self.grade(c, reply("FAILED a::b"), tools)["passed"])
-        s = [{"type": "contains_line_from_mock", "match": "warn", "stream": "stderr", "hint": "Quote it"}]
+        s = [
+            {
+                "type": "contains_line_from_mock",
+                "match": "warn",
+                "stream": "stderr",
+                "hint": "Quote it",
+            }
+        ]
         self.assertTrue(self.grade(s, reply("warn: x"), tools)["passed"])
 
     def test_markdown_headers(self):
-        c = [{"type": "markdown_headers", "headers": ["## Goal", "## Checks"], "hint": "Missing a section"}]
+        c = [
+            {
+                "type": "markdown_headers",
+                "headers": ["## Goal", "## Checks"],
+                "hint": "Missing a section",
+            }
+        ]
         self.assertTrue(self.grade(c, "## Goal\nx\n## Checks\ny")["passed"])
         self.assertFalse(self.grade(c, "## Goal\nx")["passed"])
 
@@ -97,9 +162,20 @@ class CheckTypeTests(unittest.TestCase):
 
 class ValidationTests(unittest.TestCase):
     def test_hint_leak_rejected(self):
-        for check in [{"type": "regex_present", "pattern": "(?i)approved", "hint": "Never write approved"},
-                      {"type": "field_equals", "path": "route_to", "value": "@user", "hint": "Send it to the user"},
-                      {"type": "contains_line_from_mock", "match": "Traceback", "hint": "Quote the traceback"}]:
+        for check in [
+            {"type": "regex_present", "pattern": "(?i)approved", "hint": "Never write approved"},
+            {
+                "type": "field_equals",
+                "path": "route_to",
+                "value": "@user",
+                "hint": "Send it to the user",
+            },
+            {
+                "type": "contains_line_from_mock",
+                "match": "Traceback",
+                "hint": "Quote the traceback",
+            },
+        ]:
             tools = [{"tool": "t", "cmd": "c", "exit_code": 1, "stdout": "Traceback (x)"}]
             errs = g.scenario_problems(scen([check], tools))
             self.assertTrue(any("reveals" in e for e in errs), check)
@@ -107,23 +183,35 @@ class ValidationTests(unittest.TestCase):
     def test_structural_errors(self):
         self.assertTrue(g.scenario_problems(scen([])))
         self.assertTrue(g.scenario_problems(scen([{"type": "nope"}])))
-        self.assertTrue(g.scenario_problems(scen([{"type": "regex_present", "pattern": "(", "hint": "h"}])))
+        self.assertTrue(
+            g.scenario_problems(scen([{"type": "regex_present", "pattern": "(", "hint": "h"}]))
+        )
         self.assertTrue(g.scenario_problems(scen([{"type": "regex_present", "pattern": "x"}])))
         bad_tool = scen([{"type": "handoff_json"}], [{"tool": "t", "cmd": "c", "exit_code": "1"}])
         self.assertTrue(g.scenario_problems(bad_tool))
-        miss = scen([{"type": "contains_line_from_mock", "match": "zzz", "hint": "h"}],
-                    [{"tool": "t", "cmd": "c", "exit_code": 1, "stdout": "abc"}])
+        miss = scen(
+            [{"type": "contains_line_from_mock", "match": "zzz", "hint": "h"}],
+            [{"tool": "t", "cmd": "c", "exit_code": 1, "stdout": "abc"}],
+        )
         self.assertTrue(any("no line" in e for e in g.scenario_problems(miss)))
 
     def test_fixture_path_cannot_escape(self):
-        s = scen([{"type": "handoff_json"}], [{"tool": "t", "cmd": "c", "exit_code": 0, "stdout_file": "../x"}])
+        s = scen(
+            [{"type": "handoff_json"}],
+            [{"tool": "t", "cmd": "c", "exit_code": 0, "stdout_file": "../x"}],
+        )
         with tempfile.TemporaryDirectory() as d:
             self.assertTrue(any("inside" in e for e in g.scenario_problems(s, Path(d))))
 
     def test_fitness(self):
         self.assertEqual(g.fitness(0.75, 200, 0.05), 65.0)
-        agg = g.aggregate([{"role": "qa", "passed": True, "tokens": 100},
-                           {"role": "qa", "passed": False, "tokens": 300}], 0.05)
+        agg = g.aggregate(
+            [
+                {"role": "qa", "passed": True, "tokens": 100},
+                {"role": "qa", "passed": False, "tokens": 300},
+            ],
+            0.05,
+        )
         self.assertEqual((agg["pass_rate"], agg["avg_tokens"], agg["fitness"]), (0.5, 200.0, 40.0))
         self.assertEqual(g.aggregate([], 0.05)["n"], 0)
 
@@ -152,11 +240,13 @@ class CoreStartupExamTests(unittest.TestCase):
     def test_exam_is_consistent(self):
         self.assertEqual(g.exam_problems(CORE), [])
         self.assertEqual(len(self.source), 20)
-        roles = {}
+        roles: dict[str, int] = {}
         for s in self.source:
             roles[s["role"]] = roles.get(s["role"], 0) + 1
         self.assertEqual(roles, {"discovery": 5, "system-architect": 5, "qa": 5, "devops": 5})
-        self.assertEqual((len(g.load_split(CORE, "train")), len(g.load_split(CORE, "holdout"))), (16, 4))
+        self.assertEqual(
+            (len(g.load_split(CORE, "train")), len(g.load_split(CORE, "holdout"))), (16, 4)
+        )
 
     def test_ideal_passes_and_bad_fails_for_the_intended_reason(self):
         for s in self.source:
@@ -171,7 +261,11 @@ class CoreStartupExamTests(unittest.TestCase):
         self.assertGreaterEqual(neg / len(self.source), 0.3)
 
     def test_json_fixtures_match_module(self):
-        ideal = json.loads((REPO / "tests" / "fixtures" / "core-startup" / "ideal.json").read_text(encoding="utf-8"))
+        ideal = json.loads(
+            (REPO / "tests" / "fixtures" / "core-startup" / "ideal.json").read_text(
+                encoding="utf-8"
+            )
+        )
         self.assertEqual(ideal, IDEAL)
 
     def run_cli(self, *args):
@@ -181,16 +275,26 @@ class CoreStartupExamTests(unittest.TestCase):
         return code, out.getvalue()
 
     def test_cli_train_score_ideal_is_100(self):
-        code, out = self.run_cli("--score", "--split", "train", "--outputs",
-                                 str(REPO / "tests" / "fixtures" / "core-startup" / "ideal.json"))
+        code, out = self.run_cli(
+            "--score",
+            "--split",
+            "train",
+            "--outputs",
+            str(REPO / "tests" / "fixtures" / "core-startup" / "ideal.json"),
+        )
         self.assertEqual(code, 0)
         report = json.loads(out)
         self.assertEqual(report["pass_rate"], 1.0)
         self.assertEqual(len(report["results"]), 16)
 
     def test_cli_holdout_returns_aggregates_only(self):
-        code, out = self.run_cli("--score", "--split", "holdout", "--outputs",
-                                 str(REPO / "tests" / "fixtures" / "core-startup" / "bad.json"))
+        code, out = self.run_cli(
+            "--score",
+            "--split",
+            "holdout",
+            "--outputs",
+            str(REPO / "tests" / "fixtures" / "core-startup" / "bad.json"),
+        )
         report = json.loads(out)
         self.assertEqual(code, 0)
         self.assertNotIn("results", report)

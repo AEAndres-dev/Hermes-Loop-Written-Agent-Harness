@@ -1,5 +1,4 @@
 import copy
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -42,7 +41,7 @@ class LoadTests(unittest.TestCase):
 
     def test_bool_rejected_for_int(self):
         bad = copy.deepcopy(MINIMAL)
-        bad["max_retries"] = True
+        bad["max_retries"] = True  # type: ignore[assignment]
         with self.assertRaisesRegex(hc.ConfigError, "max_retries"):
             hc.validate(bad)
 
@@ -76,15 +75,21 @@ class HermesHomeTests(unittest.TestCase):
 
     def test_config_override_wins(self):
         cfg = dict(self.cfg, hermes_home="D:/custom")
-        home = hc.resolve_hermes_home(cfg, {"HERMES_HOME": "E:/env", "LOCALAPPDATA": "C:/L"}, "win32")
+        home = hc.resolve_hermes_home(
+            cfg, {"HERMES_HOME": "E:/env", "LOCALAPPDATA": "C:/L"}, "win32"
+        )
         self.assertEqual(home, Path("D:/custom"))
 
     def test_env_beats_platform_default(self):
-        home = hc.resolve_hermes_home(self.cfg, {"HERMES_HOME": "E:/env", "LOCALAPPDATA": "C:/L"}, "win32")
+        home = hc.resolve_hermes_home(
+            self.cfg, {"HERMES_HOME": "E:/env", "LOCALAPPDATA": "C:/L"}, "win32"
+        )
         self.assertEqual(home, Path("E:/env"))
 
     def test_blank_env_ignored(self):
-        home = hc.resolve_hermes_home(self.cfg, {"HERMES_HOME": "  ", "LOCALAPPDATA": "C:/L"}, "win32")
+        home = hc.resolve_hermes_home(
+            self.cfg, {"HERMES_HOME": "  ", "LOCALAPPDATA": "C:/L"}, "win32"
+        )
         self.assertEqual(home, Path("C:/L/hermes"))
 
     def test_windows_default_with_suffix(self):

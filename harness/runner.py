@@ -16,14 +16,16 @@ import re
 import tempfile
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
 
 THINK_RE = re.compile(r"<think>.*?</think>\s*", re.S)
 RENDER_VERSION = 2
-FINAL_TURN = ("\nNo further tool calls are available in this turn. "
-              "Write your final reply now, following your output contract.")
+FINAL_TURN = (
+    "\nNo further tool calls are available in this turn. "
+    "Write your final reply now, following your output contract."
+)
 
 
 class LLMError(RuntimeError):
@@ -47,16 +49,34 @@ def render_user_message(inp: dict) -> str:
     return "\n".join(parts)
 
 
-def chat(base_url: str, model: str, messages: list[dict], *, temperature: float, seed: int,
-         max_tokens: int, timeout: float, api_key: str | None = None) -> str:
+def chat(
+    base_url: str,
+    model: str,
+    messages: list[dict],
+    *,
+    temperature: float,
+    seed: int,
+    max_tokens: int,
+    timeout: float,
+    api_key: str | None = None,
+) -> str:
     """One OpenAI-compatible /chat/completions call using only the standard library."""
-    body = json.dumps({"model": model, "messages": messages, "temperature": temperature,
-                       "seed": seed, "max_tokens": max_tokens, "stream": False}).encode("utf-8")
+    body = json.dumps(
+        {
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            "seed": seed,
+            "max_tokens": max_tokens,
+            "stream": False,
+        }
+    ).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
-    req = urllib.request.Request(base_url.rstrip("/") + "/chat/completions", data=body, method="POST",
-                                 headers=headers)
+    req = urllib.request.Request(
+        base_url.rstrip("/") + "/chat/completions", data=body, method="POST", headers=headers
+    )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -104,17 +124,40 @@ class Runner:
     errors: dict = field(default_factory=dict)
 
     @classmethod
-    def from_config(cls, cfg: dict, cache_dir: Path | None, client: Callable[..., str] = chat) -> "Runner":
+    def from_config(
+        cls, cfg: dict, cache_dir: Path | None, client: Callable[..., str] = chat
+    ) -> Runner:
         r = cfg["runner"]
-        return cls(base_url=cfg["local_endpoint"]["base_url"], model=cfg["local_endpoint"]["model"],
-                   temperature=r["temperature"], seed=r["seed"], max_tokens=r["max_tokens"],
-                   timeout=r["timeout_s"], cache_dir=cache_dir, strip_think=r.get("strip_think", True),
-                   api_key=api_key_from(cfg["local_endpoint"]), client=client)
+        return cls(
+            base_url=cfg["local_endpoint"]["base_url"],
+            model=cfg["local_endpoint"]["model"],
+            temperature=r["temperature"],
+            seed=r["seed"],
+            max_tokens=r["max_tokens"],
+            timeout=r["timeout_s"],
+            cache_dir=cache_dir,
+            strip_think=r.get("strip_think", True),
+            api_key=api_key_from(cfg["local_endpoint"]),
+            client=client,
+        )
 
     def cache_key(self, soul: str, inp: dict) -> str:
-        blob = json.dumps({"model": self.model, "soul": soul, "input": inp,
-                           "params": [self.temperature, self.seed, self.max_tokens, self.strip_think, RENDER_VERSION]},
-                          sort_keys=True, ensure_ascii=False)
+        blob = json.dumps(
+            {
+                "model": self.model,
+                "soul": soul,
+                "input": inp,
+                "params": [
+                    self.temperature,
+                    self.seed,
+                    self.max_tokens,
+                    self.strip_think,
+                    RENDER_VERSION,
+                ],
+            },
+            sort_keys=True,
+            ensure_ascii=False,
+        )
         return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
     def _cache_path(self, key: str) -> Path | None:
@@ -126,12 +169,22 @@ class Runner:
         if path is not None and path.is_file():
             self.hits += 1
             return json.loads(path.read_text(encoding="utf-8"))["output"]
-        messages = [{"role": "system", "content": soul}, {"role": "user", "content": render_user_message(inp)}]
+        messages = [
+            {"role": "system", "content": soul},
+            {"role": "user", "content": render_user_message(inp)},
+        ]
         self.calls += 1
         try:
-            out = self.client(self.base_url, self.model, messages, temperature=self.temperature,
-                              seed=self.seed, max_tokens=self.max_tokens, timeout=self.timeout,
-                              api_key=self.api_key)
+            out = self.client(
+                self.base_url,
+                self.model,
+                messages,
+                temperature=self.temperature,
+                seed=self.seed,
+                max_tokens=self.max_tokens,
+                timeout=self.timeout,
+                api_key=self.api_key,
+            )
         except LLMError as exc:
             self.errors[inp["id"]] = str(exc)
             return None

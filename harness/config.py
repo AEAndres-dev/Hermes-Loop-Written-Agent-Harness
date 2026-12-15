@@ -141,9 +141,19 @@ def validate(cfg: dict) -> dict:
     for role, folder in merged["profile_dirs"].items():
         if role not in merged["roles"]:
             raise ConfigError(f"profile_dirs: unknown role {role!r}")
-        if not isinstance(folder, str) or not folder or any(c in folder for c in "/\\") or folder in (".", ".."):
+        if (
+            not isinstance(folder, str)
+            or not folder
+            or any(c in folder for c in "/\\")
+            or folder in (".", "..")
+        ):
             raise ConfigError(f"profile_dirs.{role}: must be a plain folder name")
-    for path in ("evolve.candidates", "evolve.token_budget", "evolve.max_soul_chars", "runner.max_tokens"):
+    for path in (
+        "evolve.candidates",
+        "evolve.token_budget",
+        "evolve.max_soul_chars",
+        "runner.max_tokens",
+    ):
         if _get(merged, path)[1] < 1:
             raise ConfigError(f"{path}: must be >= 1")
     return merged
@@ -161,7 +171,9 @@ def load(path: str | Path | None = None) -> dict:
     return validate(raw)
 
 
-def resolve_hermes_home(cfg: dict, environ: dict[str, str] | None = None, platform: str | None = None) -> Path:
+def resolve_hermes_home(
+    cfg: dict, environ: dict[str, str] | None = None, platform: str | None = None
+) -> Path:
     """Config override -> HERMES_HOME -> platform default (matches hermes_constants)."""
     env = os.environ if environ is None else environ
     plat = sys.platform if platform is None else platform

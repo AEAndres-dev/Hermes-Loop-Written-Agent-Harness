@@ -1,0 +1,29 @@
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+exclude = ["graphify-out", "runs", "exams"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = ["exams/_grader"]
+follow_imports = "silent"
+exclude = "(graphify-out|runs|exams)"
+warn_unused_configs = true
+check_untyped_defs = true
+ignore_missing_imports = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["harness", "scripts"]
+omit = ["runs/*", "graphify-out/*", "tests/*", "exams/*"]
+
+[tool.coverage.report]
+fail_under = 74
+show_missing = true

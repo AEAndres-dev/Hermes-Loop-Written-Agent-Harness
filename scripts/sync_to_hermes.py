@@ -62,7 +62,9 @@ def _version(profiles_root: Path, role: str) -> str:
     return vfile.read_text(encoding="utf-8").strip() if vfile.is_file() else "unversioned"
 
 
-def sync_role(cfg: dict, role: str, hermes_home: Path, profiles_root: Path, apply: bool, stamp: str) -> Result:
+def sync_role(
+    cfg: dict, role: str, hermes_home: Path, profiles_root: Path, apply: bool, stamp: str
+) -> Result:
     target_dir = harness_config.profile_dir(cfg, role, hermes_home)
     target = target_dir / SOUL
     source = profiles_root / role / SOUL
@@ -71,7 +73,9 @@ def sync_role(cfg: dict, role: str, hermes_home: Path, profiles_root: Path, appl
         return Result(role, "missing-source", target, message=f"no {source}")
     if not target_dir.is_dir():
         return Result(
-            role, "skipped", target,
+            role,
+            "skipped",
+            target,
             message=f"Hermes profile folder not found: {target_dir}. Create the profile in Hermes Desktop, then re-run.",
         )
 
@@ -80,11 +84,14 @@ def sync_role(cfg: dict, role: str, hermes_home: Path, profiles_root: Path, appl
     if new == old:
         return Result(role, "unchanged", target)
 
-    diff = "".join(difflib.unified_diff(
-        old.decode("utf-8", "replace").splitlines(keepends=True),
-        new.decode("utf-8", "replace").splitlines(keepends=True),
-        fromfile=f"hermes:{target}", tofile=f"harness:{source.relative_to(profiles_root.parent)}",
-    ))
+    diff = "".join(
+        difflib.unified_diff(
+            old.decode("utf-8", "replace").splitlines(keepends=True),
+            new.decode("utf-8", "replace").splitlines(keepends=True),
+            fromfile=f"hermes:{target}",
+            tofile=f"harness:{source.relative_to(profiles_root.parent)}",
+        )
+    )
     if not apply:
         return Result(role, "changed", target, diff=diff)
 
@@ -99,13 +106,21 @@ def sync_role(cfg: dict, role: str, hermes_home: Path, profiles_root: Path, appl
             n += 1
         backup.write_bytes(old)
     _atomic_write(target, new)
-    marker = f"{_version(profiles_root, role)} sha256={hashlib.sha256(new).hexdigest()} synced={stamp}\n"
+    marker = (
+        f"{_version(profiles_root, role)} sha256={hashlib.sha256(new).hexdigest()} synced={stamp}\n"
+    )
     _atomic_write(target_dir / MARKER, marker.encode("utf-8"))
     return Result(role, "written", target, diff=diff, backup=backup)
 
 
-def run(cfg: dict, hermes_home: Path, profiles_root: Path, roles: list[str], apply: bool,
-        stamp: str | None = None) -> list[Result]:
+def run(
+    cfg: dict,
+    hermes_home: Path,
+    profiles_root: Path,
+    roles: list[str],
+    apply: bool,
+    stamp: str | None = None,
+) -> list[Result]:
     stamp = stamp or datetime.now().strftime("%Y%m%d-%H%M%S")
     return [sync_role(cfg, r, hermes_home, profiles_root, apply, stamp) for r in roles]
 

@@ -7,6 +7,7 @@ sys.path.insert(0, str(REPO / "exams" / "_grader"))
 sys.dont_write_bytecode = True
 
 import grade_core as g  # noqa: E402
+
 from harness import isolation  # noqa: E402
 
 EXAM = REPO / "exams" / "notes-app"

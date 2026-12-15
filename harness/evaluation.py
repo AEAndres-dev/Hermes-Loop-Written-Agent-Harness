@@ -25,7 +25,9 @@ def _grade(exam_dir: Path, args: list[str]) -> object:
     cmd = [sys.executable, "-B", str(Path(exam_dir) / "grade.py"), *args]
     proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     if proc.returncode != 0:
-        raise GradeError(f"{Path(exam_dir).name}: grade.py {' '.join(args[:3])} failed: {proc.stderr.strip()[:400]}")
+        raise GradeError(
+            f"{Path(exam_dir).name}: grade.py {' '.join(args[:3])} failed: {proc.stderr.strip()[:400]}"
+        )
     return json.loads(proc.stdout)
 
 
@@ -33,7 +35,7 @@ def emit_inputs(exam_dir: Path, split: str, role: str | None = None) -> list[dic
     args = ["--emit-inputs", "--split", split]
     if role:
         args += ["--role", role]
-    return _grade(exam_dir, args)
+    return _grade(exam_dir, args)  # type: ignore[return-value]
 
 
 def score(exam_dir: Path, split: str, outputs: dict, lam: float, role: str | None = None) -> dict:
@@ -44,7 +46,7 @@ def score(exam_dir: Path, split: str, outputs: dict, lam: float, role: str | Non
         args = ["--score", "--split", split, "--outputs", path, "--lambda", str(lam)]
         if role:
             args += ["--role", role]
-        return _grade(exam_dir, args)
+        return _grade(exam_dir, args)  # type: ignore[return-value]
     finally:
         os.unlink(path)
 
@@ -55,8 +57,13 @@ def combine(reports: list[dict], lam: float) -> dict:
     passed = sum(r["passed"] for r in reports)
     pass_rate = passed / n if n else 0.0
     avg_tokens = sum(r["avg_tokens"] * r["n"] for r in reports) / n if n else 0.0
-    return {"n": n, "passed": passed, "pass_rate": round(pass_rate, 6), "avg_tokens": round(avg_tokens, 3),
-            "fitness": round(pass_rate * 100 - lam * avg_tokens, 4)}
+    return {
+        "n": n,
+        "passed": passed,
+        "pass_rate": round(pass_rate, 6),
+        "avg_tokens": round(avg_tokens, 3),
+        "fitness": round(pass_rate * 100 - lam * avg_tokens, 4),
+    }
 
 
 class RoleEval:
@@ -75,22 +82,29 @@ class RoleEval:
 
     def holdout_inputs(self) -> dict[str, list[dict]]:
         if self._holdout_inputs is None:
-            self._holdout_inputs = {e.name: emit_inputs(e, "holdout", self.role) for e in self.exams}
+            self._holdout_inputs = {
+                e.name: emit_inputs(e, "holdout", self.role) for e in self.exams
+            }
         return self._holdout_inputs
 
     def run_train(self, runner: Runner, soul: str, only_ids: set[str] | None = None) -> dict:
         """Run (optionally a subset of) train inputs and score. Returns combined + per-id results."""
         reports, results, outputs = [], [], {}
         for e in self.exams:
-            inputs = [i for i in self.train_inputs[e.name] if only_ids is None or i["id"] in only_ids]
+            inputs = [
+                i for i in self.train_inputs[e.name] if only_ids is None or i["id"] in only_ids
+            ]
             outs = runner.run_many(soul, inputs)
             outputs.update(outs)
             rep = score(e, "train", outs, self.lam, self.role)
             if only_ids is not None:
                 rep["results"] = [r for r in rep["results"] if r["id"] in only_ids]
                 sub = rep["results"]
-                rep.update(n=len(sub), passed=sum(r["passed"] for r in sub),
-                           avg_tokens=(sum(r["tokens"] for r in sub) / len(sub)) if sub else 0.0)
+                rep.update(
+                    n=len(sub),
+                    passed=sum(r["passed"] for r in sub),
+                    avg_tokens=(sum(r["tokens"] for r in sub) / len(sub)) if sub else 0.0,
+                )
             reports.append(rep)
             results.extend(rep["results"])
         out = combine(reports, self.lam)
@@ -104,5 +118,7 @@ class RoleEval:
         for e in self.exams:
             outs = runner.run_many(soul, self.holdout_inputs()[e.name])
             rep = score(e, "holdout", outs, self.lam, self.role)
-            reports.append({k: rep[k] for k in ("n", "passed", "pass_rate", "avg_tokens", "fitness")})
+            reports.append(
+                {k: rep[k] for k in ("n", "passed", "pass_rate", "avg_tokens", "fitness")}
+            )
         return combine(reports, self.lam)

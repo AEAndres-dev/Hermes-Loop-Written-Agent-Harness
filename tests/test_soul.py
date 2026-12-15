@@ -14,7 +14,9 @@ class BaselineSoulTests(unittest.TestCase):
     def test_every_role_has_soul_and_version(self):
         for role in self.cfg["roles"]:
             self.assertTrue((PROFILES / role / "SOUL.md").is_file(), role)
-            self.assertEqual((PROFILES / role / "VERSION").read_text(encoding="utf-8").strip()[:1], "v", role)
+            self.assertEqual(
+                (PROFILES / role / "VERSION").read_text(encoding="utf-8").strip()[:1], "v", role
+            )
 
     def test_workers_are_valid(self):
         for role in self.cfg["worker_roles"]:

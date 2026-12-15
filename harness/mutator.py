@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 from harness import soul as soul_rules
 from harness.runner import LLMError, api_key_from, chat
@@ -37,9 +37,11 @@ def hint_digest(results: list[dict], limit: int = 25) -> list[tuple[str, int]]:
 
 def build_prompt(role: str, soul: str, digest: list[tuple[str, int]], max_chars: int) -> list[dict]:
     lines = "\n".join(f"- ({n}x) {h}" for h, n in digest) or "- (none)"
-    user = (f"Worker role: @{role}\nMaximum length: {max_chars} characters.\n\n"
-            f"Failure messages from the exam (count of scenarios):\n{lines}\n\n"
-            f"Current SOUL.md:\n{BEGIN}\n{soul.strip()}\n{END}")
+    user = (
+        f"Worker role: @{role}\nMaximum length: {max_chars} characters.\n\n"
+        f"Failure messages from the exam (count of scenarios):\n{lines}\n\n"
+        f"Current SOUL.md:\n{BEGIN}\n{soul.strip()}\n{END}"
+    )
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
@@ -48,7 +50,7 @@ def extract(text: str) -> str | None:
     start, end = text.rfind(BEGIN), text.rfind(END)
     if start == -1 or end == -1 or end < start:
         return None
-    body = text[start + len(BEGIN):end].strip()
+    body = text[start + len(BEGIN) : end].strip()
     return body + "\n" if body else None
 
 
@@ -72,27 +74,49 @@ class Mutator:
     requests: list[list[dict]] = field(default_factory=list)
 
     @classmethod
-    def from_config(cls, cfg: dict, client: Callable[..., str] = chat) -> "Mutator":
+    def from_config(cls, cfg: dict, client: Callable[..., str] = chat) -> Mutator:
         m = cfg["evolve"]["mutator"]
-        return cls(base_url=m["base_url"], model=m["model"], temperature=m["temperature"],
-                   max_tokens=m.get("max_tokens", 4096), timeout=m.get("timeout_s", 300),
-                   api_key=api_key_from(m), client=client)
+        return cls(
+            base_url=m["base_url"],
+            model=m["model"],
+            temperature=m["temperature"],
+            max_tokens=m.get("max_tokens", 4096),
+            timeout=m.get("timeout_s", 300),
+            api_key=api_key_from(m),
+            client=client,
+        )
 
-    def propose(self, role: str, soul: str, digest: list[tuple[str, int]], n: int,
-                max_chars: int) -> list[dict]:
+    def propose(
+        self, role: str, soul: str, digest: list[tuple[str, int]], n: int, max_chars: int
+    ) -> list[dict]:
         """Return n attempts: {seed, soul|None, problems}. Seeds are 1..n for reproducibility."""
         messages = build_prompt(role, soul, digest, max_chars)
         out = []
         for seed in range(1, n + 1):
             self.requests.append(messages)
             try:
-                reply = self.client(self.base_url, self.model, messages, temperature=self.temperature,
-                                    seed=seed, max_tokens=self.max_tokens, timeout=self.timeout,
-                                    api_key=self.api_key)
+                reply = self.client(
+                    self.base_url,
+                    self.model,
+                    messages,
+                    temperature=self.temperature,
+                    seed=seed,
+                    max_tokens=self.max_tokens,
+                    timeout=self.timeout,
+                    api_key=self.api_key,
+                )
             except LLMError as exc:
-                out.append({"seed": seed, "soul": None, "problems": [f"mutator call failed: {exc}"]})
+                out.append(
+                    {"seed": seed, "soul": None, "problems": [f"mutator call failed: {exc}"]}
+                )
                 continue
             cand = extract(reply)
             problems = validate(cand, soul, max_chars)
-            out.append({"seed": seed, "soul": cand if not problems else None, "problems": problems})
+            out.append(
+                {
+                    "seed": seed,
+                    "soul": cand if not problems else None,  # type: ignore[dict-item]
+                    "problems": problems,
+                }
+            )
         return out

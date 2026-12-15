@@ -68,8 +68,16 @@ def pick_best(entries: list[dict]) -> dict:
     return sorted(entries, key=lambda e: (-e["fitness"], len(e["soul"]), e["seed"]))[0]
 
 
-def evolve_role(role: str, soul: str, ev: RoleEval, runner: Runner, mutator: Mutator, cfg: dict,
-                generations: int, log: Log) -> dict:
+def evolve_role(
+    role: str,
+    soul: str,
+    ev: RoleEval,
+    runner: Runner,
+    mutator: Mutator,
+    cfg: dict,
+    generations: int,
+    log: Log,
+) -> dict:
     ecfg = cfg["evolve"]
     lam, n_cand, k = ecfg["lambda"], ecfg["candidates"], ecfg["minibatch_passing_sample"]
     base = ev.run_train(runner, soul)
@@ -90,30 +98,70 @@ def evolve_role(role: str, soul: str, ev: RoleEval, runner: Runner, mutator: Mut
         survivors = []
         for a in attempts:
             if a["soul"] is None:
-                log("candidate_rejected", role=role, generation=gen, seed=a["seed"], problems=a["problems"])
+                log(
+                    "candidate_rejected",
+                    role=role,
+                    generation=gen,
+                    seed=a["seed"],
+                    problems=a["problems"],
+                )
                 continue
             mini = ev.run_train(runner, a["soul"], mini_ids)
-            log("minibatch", role=role, generation=gen, seed=a["seed"], fitness=mini["fitness"],
-                best=best_mini, size=len(mini_ids))
+            log(
+                "minibatch",
+                role=role,
+                generation=gen,
+                seed=a["seed"],
+                fitness=mini["fitness"],
+                best=best_mini,
+                size=len(mini_ids),
+            )
             if mini["fitness"] > best_mini:
                 survivors.append(a)
         full = []
         for a in survivors:
             res = ev.run_train(runner, a["soul"])
-            log("full_train", role=role, generation=gen, seed=a["seed"], fitness=res["fitness"],
-                pass_rate=res["pass_rate"], best=best["fitness"])
-            full.append({"soul": a["soul"], "seed": a["seed"], "fitness": res["fitness"], "res": res})
+            log(
+                "full_train",
+                role=role,
+                generation=gen,
+                seed=a["seed"],
+                fitness=res["fitness"],
+                pass_rate=res["pass_rate"],
+                best=best["fitness"],
+            )
+            full.append(
+                {"soul": a["soul"], "seed": a["seed"], "fitness": res["fitness"], "res": res}
+            )
         gen_best = pick_best(full) if full else None
         improved = gen_best is not None and gen_best["fitness"] > best["fitness"]
         if improved:
+            assert gen_best is not None
             best = gen_best
-        history.append({"generation": gen, "candidates": len(attempts), "valid": sum(a["soul"] is not None for a in attempts),
-                        "survivors": len(survivors), "best_fitness": best["fitness"], "improved": improved})
+        history.append(
+            {
+                "generation": gen,
+                "candidates": len(attempts),
+                "valid": sum(a["soul"] is not None for a in attempts),
+                "survivors": len(survivors),
+                "best_fitness": best["fitness"],
+                "improved": improved,
+            }
+        )
         log("generation_done", role=role, generation=gen, improved=improved, best=best["fitness"])
 
-    out = {"role": role, "baseline": {k2: base[k2] for k2 in ("n", "passed", "pass_rate", "avg_tokens", "fitness")},
-           "best": {k2: best["res"][k2] for k2 in ("n", "passed", "pass_rate", "avg_tokens", "fitness")},
-           "history": history, "soul": best["soul"], "old_soul": soul, "promote": False, "reason": "no train improvement"}
+    out = {
+        "role": role,
+        "baseline": {k2: base[k2] for k2 in ("n", "passed", "pass_rate", "avg_tokens", "fitness")},
+        "best": {
+            k2: best["res"][k2] for k2 in ("n", "passed", "pass_rate", "avg_tokens", "fitness")
+        },
+        "history": history,
+        "soul": best["soul"],
+        "old_soul": soul,
+        "promote": False,
+        "reason": "no train improvement",
+    }
     if best["soul"] != soul and best["fitness"] > base["fitness"]:
         hb = ev.run_holdout(runner, soul)
         hc = ev.run_holdout(runner, best["soul"])
@@ -128,8 +176,11 @@ def evolve_role(role: str, soul: str, ev: RoleEval, runner: Runner, mutator: Mut
 
 # ------------------------------------------------------------------ git promotion
 
+
 def git(repo: Path, *args: str, check: bool = True) -> str:
-    proc = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8")
+    proc = subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8"
+    )
     if check and proc.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
     return proc.stdout.strip()
@@ -162,62 +213,110 @@ def promote(repo: Path, winners: list[dict], run_dir: Path, stamp: str) -> str:
             new = bump(old)
             vfile.write_text(new + "\n", encoding="utf-8", newline="\n")
             w["version"] = f"{old} -> {new}"
-            lines.append(f"{w['role']} {old}->{new}: train {w['baseline']['fitness']} -> {w['best']['fitness']}")
+            lines.append(
+                f"{w['role']} {old}->{new}: train {w['baseline']['fitness']} -> {w['best']['fitness']}"
+            )
         git(wt, "add", "--", "profiles")
-        git(wt, "commit", "-q", "-m", f"evolve {stamp}: " + ", ".join(w["role"] for w in winners), "-m", "\n".join(lines))
+        git(
+            wt,
+            "commit",
+            "-q",
+            "-m",
+            f"evolve {stamp}: " + ", ".join(w["role"] for w in winners),
+            "-m",
+            "\n".join(lines),
+        )
     finally:
         git(repo, "worktree", "remove", "--force", str(wt), check=False)
     return branch
 
 
 def write_report(path: Path, results: list[dict], branch: str | None, meta: dict) -> None:
-    out = [f"# Evolve report {meta['stamp']}", "",
-           f"- Exams: {', '.join(meta['exams'])}",
-           f"- Model: {meta['model']}  (mutator: {meta['mutator']})",
-           f"- Generations: {meta['generations']}, candidates per generation: {meta['candidates']}",
-           f"- Runtime: {meta['minutes']:.0f} min, model calls {meta['calls']}, cache hits {meta['hits']}, errors {meta['errors']}",
-           f"- Exam manifests: verified before and after the run", ""]
-    out += ["| Role | Train pass (before → after) | Train fitness | Holdout pass (before → after) | Decision |",
-            "|---|---|---|---|---|"]
+    out = [
+        f"# Evolve report {meta['stamp']}",
+        "",
+        f"- Exams: {', '.join(meta['exams'])}",
+        f"- Model: {meta['model']}  (mutator: {meta['mutator']})",
+        f"- Generations: {meta['generations']}, candidates per generation: {meta['candidates']}",
+        f"- Runtime: {meta['minutes']:.0f} min, model calls {meta['calls']}, cache hits {meta['hits']}, errors {meta['errors']}",
+        "- Exam manifests: verified before and after the run",
+        "",
+    ]
+    out += [
+        "| Role | Train pass (before → after) | Train fitness | Holdout pass (before → after) | Decision |",
+        "|---|---|---|---|---|",
+    ]
     for r in results:
         hb, hc = r.get("holdout_baseline"), r.get("holdout_best")
-        hold = f"{hb['pass_rate']:.2f} → {hc['pass_rate']:.2f}" if hb else "n/a"
+        hold = f"{hb['pass_rate']:.2f} → {hc['pass_rate']:.2f}" if hb and hc else "n/a"
         if r["promote"] and r.get("version"):
             dec = f"PROMOTE {r['version']}"
         elif r["promote"]:
             dec = "eligible, not promoted (--no-promote)"
         else:
             dec = f"keep ({r['reason']})"
-        out.append(f"| {r['role']} | {r['baseline']['pass_rate']:.2f} → {r['best']['pass_rate']:.2f} | "
-                   f"{r['baseline']['fitness']:.2f} → {r['best']['fitness']:.2f} | {hold} | {dec} |")
+        out.append(
+            f"| {r['role']} | {r['baseline']['pass_rate']:.2f} → {r['best']['pass_rate']:.2f} | "
+            f"{r['baseline']['fitness']:.2f} → {r['best']['fitness']:.2f} | {hold} | {dec} |"
+        )
     out.append("")
     if branch:
-        out += ["## Next steps", "", "Review the diffs below, then:", "", "```",
-                f"git merge {branch}", "python scripts/sync_to_hermes.py          # dry run, check the diff",
-                "python scripts/sync_to_hermes.py --apply", "```", ""]
+        out += [
+            "## Next steps",
+            "",
+            "Review the diffs below, then:",
+            "",
+            "```",
+            f"git merge {branch}",
+            "python scripts/sync_to_hermes.py          # dry run, check the diff",
+            "python scripts/sync_to_hermes.py --apply",
+            "```",
+            "",
+        ]
     else:
         out += ["No role was promoted, so no branch was created.", ""]
     for r in results:
         if r["soul"] != r["old_soul"]:
-            diff = "".join(difflib.unified_diff(r["old_soul"].splitlines(True), r["soul"].splitlines(True),
-                                                fromfile=f"profiles/{r['role']}/SOUL.md (current)",
-                                                tofile=f"profiles/{r['role']}/SOUL.md (best candidate)"))
-            state = "promoted" if r.get("version") else ("eligible, not promoted" if r["promote"] else "not promoted")
+            diff = "".join(
+                difflib.unified_diff(
+                    r["old_soul"].splitlines(True),
+                    r["soul"].splitlines(True),
+                    fromfile=f"profiles/{r['role']}/SOUL.md (current)",
+                    tofile=f"profiles/{r['role']}/SOUL.md (best candidate)",
+                )
+            )
+            state = (
+                "promoted"
+                if r.get("version")
+                else ("eligible, not promoted" if r["promote"] else "not promoted")
+            )
             out += [f"## {r['role']}: {state}", "", "```diff", diff.rstrip(), "```", ""]
         hist = r["history"]
         if hist:
-            out.append(f"{r['role']} generations: " + "; ".join(
-                f"g{h['generation']} {h['valid']}/{h['candidates']} valid, {h['survivors']} survived, best {h['best_fitness']}"
-                for h in hist))
+            out.append(
+                f"{r['role']} generations: "
+                + "; ".join(
+                    f"g{h['generation']} {h['valid']}/{h['candidates']} valid, {h['survivors']} survived, best {h['best_fitness']}"
+                    for h in hist
+                )
+            )
             out.append("")
     path.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
 
 
 # ------------------------------------------------------------------ main
 
-def run(argv: list[str] | None = None, *, runner: Runner | None = None, mutator: Mutator | None = None,
-        repo: Path = REPO_ROOT) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+
+def run(
+    argv: list[str] | None = None,
+    *,
+    runner: Runner | None = None,
+    mutator: Mutator | None = None,
+    repo: Path = REPO_ROOT,
+) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--exam", nargs="+", required=True)
     parser.add_argument("--roles", nargs="+")
     parser.add_argument("--generations", type=int)
@@ -250,12 +349,21 @@ def run(argv: list[str] | None = None, *, runner: Runner | None = None, mutator:
         return 2
     if not args.no_promote and profiles_dirty(repo):
         log("abort", reason="profiles/ has uncommitted changes")
-        print("profiles/ has uncommitted changes; commit or stash them, or pass --no-promote", file=sys.stderr)
+        print(
+            "profiles/ has uncommitted changes; commit or stash them, or pass --no-promote",
+            file=sys.stderr,
+        )
         return 2
 
     runner = runner or Runner.from_config(cfg, repo / "runs" / "cache")
     mutator = mutator or Mutator.from_config(cfg)
-    log("start", exams=[e.name for e in exams], roles=roles, generations=generations, model=runner.model)
+    log(
+        "start",
+        exams=[e.name for e in exams],
+        roles=roles,
+        generations=generations,
+        model=runner.model,
+    )
     t0 = time.time()
     results = []
     try:
@@ -271,7 +379,10 @@ def run(argv: list[str] | None = None, *, runner: Runner | None = None, mutator:
     problems = verify()
     if problems:
         log("abort", reason="manifest changed during the run", problems=problems)
-        print("exam manifests changed during the run; nothing promoted:\n  " + "\n  ".join(problems), file=sys.stderr)
+        print(
+            "exam manifests changed during the run; nothing promoted:\n  " + "\n  ".join(problems),
+            file=sys.stderr,
+        )
         return 2
 
     winners = [r for r in results if r["promote"]]
@@ -283,11 +394,22 @@ def run(argv: list[str] | None = None, *, runner: Runner | None = None, mutator:
             return 2
         branch = promote(repo, winners, run_dir, stamp)
         log("promoted", branch=branch, roles=[w["role"] for w in winners])
-    meta = {"stamp": stamp, "exams": [e.name for e in exams], "model": runner.model, "mutator": mutator.model,
-            "generations": generations, "candidates": cfg["evolve"]["candidates"],
-            "minutes": (time.time() - t0) / 60, "calls": runner.calls, "hits": runner.hits, "errors": len(runner.errors)}
+    meta = {
+        "stamp": stamp,
+        "exams": [e.name for e in exams],
+        "model": runner.model,
+        "mutator": mutator.model,
+        "generations": generations,
+        "candidates": cfg["evolve"]["candidates"],
+        "minutes": (time.time() - t0) / 60,
+        "calls": runner.calls,
+        "hits": runner.hits,
+        "errors": len(runner.errors),
+    }
     write_report(run_dir / "report.md", results, branch, meta)
-    (run_dir / "results.json").write_text(json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8")
+    (run_dir / "results.json").write_text(
+        json.dumps(results, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     log("done", report=str(run_dir / "report.md"), branch=branch)
     return 0
 

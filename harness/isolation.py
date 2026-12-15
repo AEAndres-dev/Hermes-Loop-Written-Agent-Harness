@@ -21,8 +21,11 @@ def _skip(path: Path) -> bool:
 
 
 def exam_names(exams_root: Path) -> list[str]:
-    return sorted(p.name for p in Path(exams_root).iterdir()
-                  if p.is_dir() and not p.name.startswith(("_", ".")))
+    return sorted(
+        p.name
+        for p in Path(exams_root).iterdir()
+        if p.is_dir() and not p.name.startswith(("_", "."))
+    )
 
 
 def covered_files(exams_root: Path, exam: str) -> list[Path]:
@@ -68,8 +71,12 @@ def write_manifest(exams_root: Path, exam: str) -> Path:
     path = root / exam / MANIFEST
     if path.exists():
         set_readonly([path], False)
-    path.write_text("".join(f"{d}  {rel}\n" for rel, d in sorted(entries.items())), encoding="utf-8", newline="\n")
-    set_readonly(covered_files(root, exam) + [path], True)
+    path.write_text(
+        "".join(f"{d}  {rel}\n" for rel, d in sorted(entries.items())),
+        encoding="utf-8",
+        newline="\n",
+    )
+    set_readonly([*covered_files(root, exam), path], True)
     return path
 
 
